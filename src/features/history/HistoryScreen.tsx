@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useRepoQuery } from '../../data';
 import { sessionStats } from '../../domain/calc';
-import { dayKeyForDate, dayLabel, parseLocalDate, todayLocal } from '../../domain/dates';
+import { addDays, dayKeyForDate, dayLabel, isoWeekStart, parseLocalDate, todayLocal } from '../../domain/dates';
 import { formatDateShort, formatDuration, sessionTitle } from '../../domain/format';
 import { useT } from '../../i18n';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import styles from './history.module.css';
-import { addDaysLocal, groupByWeek, weekAdherence, weekStartLocal } from './weeks';
+import { groupByWeek, weekAdherence } from './weeks';
 
 const WEEKS_PER_PAGE = 8;
 
@@ -23,7 +23,7 @@ export function HistoryScreen(): React.JSX.Element {
 
   const weeks = data ? groupByWeek(data.sessions) : [];
   const today = todayLocal(new Date());
-  const currentWeek = weekStartLocal(today);
+  const currentWeek = isoWeekStart(today);
 
   return (
     <>
@@ -48,7 +48,7 @@ export function HistoryScreen(): React.JSX.Element {
                   <span className={styles.title}>
                     {t('history.week.range', {
                       from: formatDateShort(w.weekStart, locale),
-                      to: formatDateShort(addDaysLocal(w.weekStart, 6), locale),
+                      to: formatDateShort(addDays(w.weekStart, 6), locale),
                     })}
                     {w.weekStart === currentWeek && (
                       <span className="muted small"> · {t('history.week.current')}</span>

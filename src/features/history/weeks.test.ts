@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DayKey, ProgramDay, WorkoutSession } from '../../data';
-import { addDaysLocal, groupByWeek, weekAdherence, weekStartLocal } from './weeks';
+import { groupByWeek, weekAdherence } from './weeks';
+import { addDays, isoWeekStart } from '../../domain/dates';
 
 const ses = (id: string, date: string): WorkoutSession =>
   ({ id, date, startedAt: `${date}T10:00:00.000Z` }) as WorkoutSession;
@@ -10,13 +11,13 @@ const program = [day('mon', 1), day('tue', 2), day('wed', 3), day('thu', 4, true
 
 describe('date helpers', () => {
   it('weekStart is Monday', () => {
-    expect(weekStartLocal('2026-12-12')).toBe('2026-12-07'); // Saturday
-    expect(weekStartLocal('2026-12-07')).toBe('2026-12-07');
-    expect(weekStartLocal('2026-12-13')).toBe('2026-12-07'); // Sunday
+    expect(isoWeekStart('2026-12-12')).toBe('2026-12-07'); // Saturday
+    expect(isoWeekStart('2026-12-07')).toBe('2026-12-07');
+    expect(isoWeekStart('2026-12-13')).toBe('2026-12-07'); // Sunday
   });
   it('addDays crosses months', () => {
-    expect(addDaysLocal('2026-11-30', 1)).toBe('2026-12-01');
-    expect(addDaysLocal('2026-12-01', -1)).toBe('2026-11-30');
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-01', -1)).toBe('2026-11-30');
   });
 });
 

@@ -1,24 +1,6 @@
 import type { DayKey, LocalDate, ProgramDay, WorkoutSession } from '../../data';
 import { DAY_KEYS } from '../../data';
-
-// Local helpers (fallback; the same arithmetic as the shared date helpers, kept pure and timezone-safe).
-function parse(s: LocalDate): Date {
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-function fmt(d: Date): LocalDate {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-export function addDaysLocal(date: LocalDate, n: number): LocalDate {
-  const d = parse(date);
-  d.setDate(d.getDate() + n);
-  return fmt(d);
-}
-/** Monday of the ISO week containing `date`. */
-export function weekStartLocal(date: LocalDate): LocalDate {
-  const d = parse(date);
-  return addDaysLocal(date, -((d.getDay() + 6) % 7));
-}
+import { addDays, isoWeekStart } from '../../domain/dates';
 
 export interface WeekGroup {
   weekStart: LocalDate;
@@ -29,7 +11,7 @@ export interface WeekGroup {
 export function groupByWeek(sessions: WorkoutSession[]): WeekGroup[] {
   const map = new Map<LocalDate, WorkoutSession[]>();
   for (const s of sessions) {
-    const k = weekStartLocal(s.date);
+    const k = isoWeekStart(s.date);
     const arr = map.get(k);
     if (arr) arr.push(s);
     else map.set(k, [s]);
@@ -60,7 +42,7 @@ export function weekAdherence(
     .filter((d) => !d.isRest)
     .sort((a, b) => a.weekday - b.weekday)
     .map((d) => {
-      const date = addDaysLocal(week.weekStart, DAY_KEYS.indexOf(d.id));
+      const date = addDays(week.weekStart, DAY_KEYS.indexOf(d.id));
       const status: DayStatus = dates.has(date) ? 'done' : date < today ? 'missed' : 'upcoming';
       return { key: d.id, date, status };
     });
