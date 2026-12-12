@@ -1,0 +1,23 @@
+import type { Message } from '../messages';
+export const common = {
+  'common.back': 'Geri',
+  'common.cancel': 'Vazgeç',
+  'common.ok': 'Tamam',
+  'common.save': 'Kaydet',
+  'common.delete': 'Sil',
+  'common.edit': 'Düzenle',
+  'common.close': 'Kapat',
+  'common.notFound': 'Bulunamadı',
+  'common.saveFailed': 'Kaydedilemedi',
+  'common.exerciseCount': { one: '{count} egzersiz', other: '{count} egzersiz' },
+  'common.setCount': { one: '{count} set', other: '{count} set' },
+  'common.volumeKg': '{value} kg hacim',
+  'common.error.generic': 'Bir şeyler ters gitti.',
+  'common.error.notFound': 'Kayıt bulunamadı.',
+  'common.error.activeSession': 'Zaten devam eden bir antrenman var.',
+  'common.error.invalidBackup': 'Geçersiz yedek dosyası.',
+  'common.error.storage': 'Depolama hatası.',
+  'common.error.quota': 'Depolama alanı dolu.',
+  'common.error.nameBlank': 'İsim boş olamaz.',
+  'common.error.nameDuplicate': 'Bu isimde bir egzersiz zaten var.',
+} as const satisfies Record<`common.${string}`, Message>;

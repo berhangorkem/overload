@@ -1,0 +1,12 @@
+import { common } from './common';
+import { nav } from './nav';
+import { pwa } from './pwa';
+import { domain } from './domain';
+import { today } from './today';
+import { workout } from './workout';
+import { program } from './program';
+import { exercises } from './exercises';
+import { progress } from './progress';
+import { history } from './history';
+import { settings } from './settings';
+export const tr = { ...common, ...nav, ...pwa, ...domain, ...today, ...workout, ...program, ...exercises, ...progress, ...history, ...settings, } as const;
