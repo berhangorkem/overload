@@ -15,7 +15,7 @@ const EXERCISES: ReadonlyArray<readonly [string, string, MuscleGroup]> = [
   ['plate-loaded-wide-grip-row', 'Wide Grip Row', 'back'],
   ['cable-row', 'Cable Row', 'back'],
   ['incline-dumbbell-curl', 'Incline Dumbbell Curl', 'biceps'],
-  ['dumbbell-curl', 'Dumbbell Curl', 'biceps'],
+  ['dumbbell-curl', 'Preacher Curl', 'biceps'],
   ['hammer-curl', 'Hammer Curl', 'biceps'],
   ['leg-press', 'Leg Press', 'legs'],
   ['leg-press-high-feet', 'Leg Press (üstten ayak yerleşimi)', 'legs'],

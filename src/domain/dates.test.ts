@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayKeyForDate, dayLabel, parseLocalDate, todayLocal } from './dates';
+import { addDays, isoWeekStart, dayKeyForDate, dayLabel, parseLocalDate, todayLocal } from './dates';
 import { DAY_KEYS } from '../data/types';
 
 describe('dates', () => {
@@ -24,5 +24,21 @@ describe('dates', () => {
     expect(DAY_KEYS.map((k) => dayLabel(k, 'long', 'en'))).toEqual([
       'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
     ]);
+  });
+
+  it('addDays crosses month, year and leap boundaries', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29');
+    expect(addDays('2026-12-12', 0)).toBe('2026-12-12');
+    expect(addDays('2026-03-28', 2)).toBe('2026-03-30'); // across a DST change
+    expect(addDays('2026-10-24', 2)).toBe('2026-10-26');
+  });
+  it('isoWeekStart returns the Monday', () => {
+    expect(isoWeekStart('2026-12-07')).toBe('2026-12-07'); // Monday
+    expect(isoWeekStart('2026-12-12')).toBe('2026-12-07'); // Saturday
+    expect(isoWeekStart('2026-12-13')).toBe('2026-12-07'); // Sunday
+    expect(isoWeekStart('2027-01-01')).toBe('2026-12-28'); // Friday, previous year
+    expect(isoWeekStart('2026-03-01')).toBe('2026-02-23');
   });
 });

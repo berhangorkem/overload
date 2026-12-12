@@ -13,6 +13,10 @@ describe('seed v1.1', () => {
     expect(name('chest-fly-machine')).toBe('Chest Fly');
     expect(name('cable-rear-delt-fly')).toBe('Rear Delt Fly');
     expect(name('overhead-rope-extension')).toBe('Overhead Extension');
+    expect(name('dumbbell-curl')).toBe('Preacher Curl');
+    expect(name('incline-dumbbell-curl')).toBe('Incline Dumbbell Curl');
+    const tue = seedProgram(NOW)[1].items.map((i) => i.exerciseId);
+    expect(tue.indexOf('incline-dumbbell-curl')).toBeLessThan(tue.indexOf('dumbbell-curl'));
     expect(name('leg-press-high-feet')).toBe('Leg Press (üstten ayak yerleşimi)');
     expect(seedExercises(NOW).find((e) => e.id === 'hip-adduction')).toMatchObject({ name: 'Hip Adduction', muscleGroup: 'legs' });
     expect(name('hip-abduction')).toBe('Hip Abduction');
