@@ -277,7 +277,10 @@ export function WorkoutScreen(): React.JSX.Element {
           </button>
         }
       />
-      <div className="screen stack">
+      <div
+        className="screen stack"
+        style={{ paddingInline: 8, paddingBottom: rest.active ? 96 : undefined }}
+      >
         {entries.length === 0 && <div className="muted">{t('workout.empty')}</div>}
         {entries.length > 0 && (
           <div className={styles.progressRow}>
@@ -296,7 +299,7 @@ export function WorkoutScreen(): React.JSX.Element {
             : null;
           const alternatives = (exById.get(entry.exerciseId)?.alternativeIds ?? [])
             .map((id) => exById.get(id))
-            .filter((e): e is Exercise => !!e && e.id !== entry.exerciseId);
+            .filter((e): e is Exercise => !!e && !entries.some((x) => x.exerciseId === e.id));
           return (
             <ExerciseEntryCard
               key={entry.id}
@@ -304,6 +307,7 @@ export function WorkoutScreen(): React.JSX.Element {
               name={nameOf(entry.exerciseId)}
               group={groupOf(entry.exerciseId)}
               alternatives={alternatives}
+              excludeIds={entries.map((e) => e.exerciseId)}
               originalName={entry.originalExerciseId ? nameOf(entry.originalExerciseId) : null}
               last={last}
               hint={hint}
@@ -375,6 +379,7 @@ export function WorkoutScreen(): React.JSX.Element {
       <ExercisePicker
         open={addOpen}
         title={t('workout.pick.addTitle')}
+        excludeIds={entries.map((e) => e.exerciseId)}
         onPick={onAddExercise}
         onClose={() => setAddOpen(false)}
       />

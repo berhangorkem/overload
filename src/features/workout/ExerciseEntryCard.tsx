@@ -16,6 +16,7 @@ export function ExerciseEntryCard(p: {
   name: string;
   group: MuscleGroup;
   alternatives: Exercise[];
+  excludeIds: string[];
   originalName: string | null;
   last: LastPerformance | undefined;
   hint: ProgressionHint | null;
@@ -204,7 +205,7 @@ export function ExerciseEntryCard(p: {
       <ExercisePicker
         open={pickerOpen}
         title={t('workout.menu.alternative')}
-        excludeIds={[entry.exerciseId]}
+        excludeIds={p.excludeIds}
         onPick={chooseSwap}
         onClose={() => setPickerOpen(false)}
       />
