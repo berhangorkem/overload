@@ -1,19 +1,19 @@
-# SPEC.md — Antrenman Defteri (Personal Fitness Tracking PWA)
+# SPEC.md — Overload (Personal Fitness Tracking PWA)
 
 > Status: v1 spec, written to be built by 4 implementation agents in parallel (packages A–D), after a short bootstrap step (Phase 0).
-> Language: code, identifiers and comments are in English. **Every user-visible string is in Turkish.**
+> Language: code, identifiers and comments are in English. **The UI is bilingual: Turkish (default) and English, switchable in Settings (§2.4).** Exercise names and other user data (program day titles, intensity text, notes) are never translated.
 > The project folder is currently empty.
 
 ---
 
 ## 0. Glossary and global rules
 
-- **App name:** `Antrenman Defteri` (short name `Antrenman`). Repo / package name: `antrenman-defteri`.
+- **App name:** `Overload` (short name `Overload`). Repo / package name: `overload`.
 - **Exercise**: a movement with a stable id (for example `lateral-raise`). All history is keyed by `exerciseId`, so Lateral Raise on Monday and Friday share one history.
 - **Program day**: one of the 7 weekdays, holding an ordered list of **program items** (exercise + target sets, rep range, intensity note).
 - **Session**: one logged workout. Each session holds **entries**, one per exercise performed, and each entry holds **sets**.
 - **RIR**: reps in reserve. "Failure" means training to failure. The intensity note is free text that is shown, not interpreted.
-- **e1RM**: estimated 1-rep max, using the Epley formula. Turkish label: **"Tahmini 1TM"**.
+- **e1RM**: estimated 1-rep max, using the Epley formula. Labels: **"Tahmini 1TM"** (tr) / **"Est. 1RM"** (en).
 - **Volume**: Σ weightKg × reps over completed sets.
 
 **Rules for every agent (these are hard rules):**
@@ -23,7 +23,9 @@
 4. If a typecheck error is in a file you don't own, ignore it.
 5. If you use git, commit only your own files.
 6. Use relative imports (no path aliases).
-7. Write all UI strings inline in Turkish. Use the terms in the glossary in §4.6 so wording is consistent across packages.
+7. **No hardcoded UI strings.** Every user-visible string is a dictionary key with a TR and an EN value (§2.4), read through `useT()`. This includes every quoted Turkish UI text in this spec: where a screen description quotes Turkish text, that text is the TR value, and the EN value comes from the glossary in §4.6 or follows its wording. It also covers toasts, `aria-label`s, placeholders, sheet titles and default button labels. Turkish (or English) literals for UI text in `.ts`/`.tsx` files outside `src/i18n/` and `src/data/seed.ts` are a bug (a test enforces this, §7.1). Add keys only to the namespace files your package owns (§2.4.2). Use the glossary terms in §4.6 so wording is consistent across packages.
+8. **Locale-aware formatting.** Dates, times, numbers, weights, durations, weekday names and muscle-group labels come only from `src/domain/format.ts` and `src/domain/dates.ts` (§3.3), passing `locale` from `useT()`. Never call `toLocaleString`, `toLocaleDateString` or `Intl.*` in components, and never build a decimal string by hand. Input parsing (`parseDecimal`) accepts ',' and '.' whatever the language.
+9. **User data is never translated.** Render exercise names, program day titles, intensity text (`RIR 1`, `Failure`) and notes exactly as stored. The only exceptions are the empty-value markers described in §2.1 (`title: ''` on seed rest days, `title: null` on sessions), which are rendered with `dayTitle()` / `sessionTitle()`.
 
 ---
 
@@ -42,6 +44,7 @@
 | Styling | Plain global CSS (tokens + utility classes, owned by D) + **CSS Modules** per feature | No extra dependencies; files are isolated per package |
 | Tests | **Vitest** + **fake-indexeddb** | Fast; lets the Dexie repository be tested in Node |
 | Validation | Hand-written type guards (no zod) | Keeps dependencies minimal |
+| i18n | **No library.** Typed TS dictionaries in `src/i18n/` (§2.4), Turkish default + English | Two languages need ~100 LOC of runtime; a missing translation is a compile error; no bundle cost |
 
 Runtime dependencies: `react`, `react-dom`, `react-router-dom`, `dexie`. No others.
 Dev dependencies: `typescript`, `vite`, `@vitejs/plugin-react`, `vite-plugin-pwa`, `@vite-pwa/assets-generator`, `vitest`, `fake-indexeddb`, `@types/react`, `@types/react-dom`.
@@ -52,12 +55,12 @@ Use Node 22 LTS locally and in CI.
 
 - **Free with no usage-based pausing.** Netlify's free tier moved to a credit model in 2025 and pauses sites that run out of credits. Vercel Hobby is limited to non-commercial use and also pauses on overuse. GitHub Pages' soft limits (1 GB site, 100 GB/month) are irrelevant for one user.
 - **Longevity.** GitHub Pages has been stable since 2008. The code is already on GitHub, so there is no extra account or vendor.
-- **The origin must never change.** IndexedDB is stored per origin. Moving the app to another host or domain starts with an empty database, and the only way across is export/import. Pick the URL once and keep it: `https://<username>.github.io/antrenman-defteri/`.
-- **Shared-origin caveat.** All of a user's GitHub Pages project sites share the origin `<username>.github.io`. This is acceptable because they are all the user's own sites. The IndexedDB name `antrenman-defteri` is unique, and the service worker scope is limited to `/antrenman-defteri/`.
-- **Equivalent alternative: Cloudflare Pages.** It gives the app its own origin `antrenman-defteri.pages.dev`, unlimited static bandwidth, and needs `BASE_PATH=/`. Choose it if the user prefers its own origin. The code does not change, only `BASE_PATH`.
+- **The origin must never change.** IndexedDB is stored per origin. Moving the app to another host or domain starts with an empty database, and the only way across is export/import. Pick the URL once and keep it: `https://<username>.github.io/overload/`.
+- **Shared-origin caveat.** All of a user's GitHub Pages project sites share the origin `<username>.github.io`. This is acceptable because they are all the user's own sites. The IndexedDB name `overload` is unique, and the service worker scope is limited to `/overload/`.
+- **Equivalent alternative: Cloudflare Pages.** It gives the app its own origin `overload.pages.dev`, unlimited static bandwidth, and needs `BASE_PATH=/`. Choose it if the user prefers its own origin. The code does not change, only `BASE_PATH`.
 
 **Consequences of the base path (all handled in `vite.config.ts`, package D):**
-- `base = process.env.BASE_PATH ?? '/'`. The CI workflow sets `BASE_PATH=/antrenman-defteri/`. Local dev uses `/`.
+- `base = process.env.BASE_PATH ?? '/'`. The CI workflow sets `BASE_PATH=/overload/`. Local dev uses `/`.
 - Manifest `scope`, `start_url` and `id` are all set to `base`.
 - The service worker is registered at `${base}sw.js`, so its scope is the base path.
 - Asset references in `index.html` (icons) use paths relative to the base. Write them as `%BASE_URL%`-free relative hrefs like `href="favicon.ico"`, or let Vite rewrite them.
@@ -70,6 +73,8 @@ Use Node 22 LTS locally and in CI.
 ### 2.1 `src/data/types.ts` (FIXED CONTRACT. Phase 0 writes it verbatim. Package A owns it afterwards; changes need lead approval.)
 
 ```ts
+import type { Locale } from '../i18n/locale';
+
 // ---------- primitives ----------
 export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export const DAY_KEYS: readonly DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -108,7 +113,7 @@ export interface ProgramItem {
 export interface ProgramDay extends SyncMeta {
   id: DayKey;
   weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7; // ISO weekday, Monday = 1
-  title: string;          // e.g. 'Göğüs / Omuz / Triceps'
+  title: string;          // user data, never translated, e.g. 'Göğüs / Omuz / Triceps'. '' = no custom title (seed rest days) → render with dayTitle(day, locale)
   isRest: boolean;
   items: ProgramItem[];   // ordered
 }
@@ -143,8 +148,8 @@ export type SessionStatus = 'in_progress' | 'completed';
 export interface WorkoutSession extends SyncMeta {
   id: string;               // uuid
   date: LocalDate;
-  dayKey: DayKey | null;    // null = free workout ("Serbest antrenman")
-  title: string;            // snapshot of day title or 'Serbest antrenman'
+  dayKey: DayKey | null;    // null = free workout
+  title: string | null;     // snapshot of the program day title (user data, never translated). null = none (free workout, or a day with an empty title). NEVER persist a translated string here → render with sessionTitle(session, locale)
   status: SessionStatus;
   startedAt: ISODateTime;
   finishedAt: ISODateTime | null;
@@ -158,6 +163,7 @@ export interface Settings {
   lastExportAt: ISODateTime | null;
   installHintDismissedAt: ISODateTime | null;
   seedVersion: number;                     // 0 = never seeded
+  language: Locale;                        // 'tr' | 'en'; UI language, default 'tr' (§2.4)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -165,6 +171,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastExportAt: null,
   installHintDismissedAt: null,
   seedVersion: 0,
+  language: 'tr',
 };
 
 /** Physical row in the settings table */
@@ -236,7 +243,7 @@ export interface SessionStats {
 }
 
 // ---------- backup ----------
-export const BACKUP_APP_ID = 'antrenman-defteri';
+export const BACKUP_APP_ID = 'overload';
 export const BACKUP_FORMAT_VERSION = 1;
 
 export interface BackupFileV1 {
@@ -263,7 +270,7 @@ export interface ChangeEvent { table: ChangeTable; }
 ### 2.2 Dexie schema (`src/data/db.ts`, package A)
 
 ```ts
-export const DB_NAME = 'antrenman-defteri';
+export const DB_NAME = 'overload';
 export const DB_SCHEMA_VERSION = 1;
 
 class AppDB extends Dexie {
@@ -289,11 +296,141 @@ class AppDB extends Dexie {
 - Never edit an existing `this.version(n)` block. Add `this.version(n+1).stores({...changed tables only...}).upgrade(tx => ...)` and bump `DB_SCHEMA_VERSION`.
 - Backup format is versioned separately (`formatVersion`). `src/data/backup.ts` has `migrateBackup(raw): BackupFile`, a chain of `v1→v2→…` functions. Import always runs `migrateBackup` first.
 - **Seed versioning:** `Settings.seedVersion`. On `init()`, if `seedVersion === 0` and `exercises` is empty, write the seed in one transaction and set `seedVersion = SEED_VERSION (1)`. Later seed changes never overwrite user data automatically. The only overwrite is the explicit `resetProgramToSeed()`.
+- **Additive changes need no Dexie bump.** `settings` is a key/value table, so a missing `language` row simply falls back to `DEFAULT_SETTINGS.language` ('tr') through the merge in `getSettings()`. `WorkoutSession.title` becoming nullable touches no index. `DB_SCHEMA_VERSION` stays 1, and `BACKUP_FORMAT_VERSION` stays 1 (old backups without `settings.language` are valid, see §3.6). The seed never writes `language`; first run is always Turkish (no `navigator.language` detection).
 
 ### 2.3 Sync-readiness (later phase, not built in v1)
 - All ids are strings: uuid via `crypto.randomUUID()` with a fallback, or seed slugs.
 - Every record has `updatedAt` and `deletedAt`. Deletes are soft (`deletedAt` set) for exercises and sessions. Program days are never deleted.
 - The UI only talks to the `Repository` interface and listens through `subscribe()`. A future `SupabaseSyncRepository` can wrap `DexieRepository`: local writes first, then a background push/pull with last-write-wins on `updatedAt`, then `emit({table:'all'})`. No UI change is needed.
+
+### 2.4 i18n (`src/i18n/`, FIXED CONTRACT. Phase 0 writes the core files below verbatim, and the namespace files as stubs. Package D owns the core afterwards; changes need lead approval.)
+
+**Approach.** No i18n library. A tiny typed dictionary system: Turkish is the source of truth, English must have exactly the same keys (a missing or extra key is a compile error), and the language is stored in `Settings.language` and applies immediately without a reload.
+
+**What is translated and what is not.**
+- Translated: every UI string, weekday names, muscle-group labels, number/date/time/duration formatting, validation messages, the default titles ("Serbest antrenman" / "Free workout", "Dinlenme" / "Rest day").
+- Never translated (user data): exercise names (including the seed's "Leg Press (üstten ayak yerleşimi)"), program day titles, intensity text (`RIR 1`, `Failure`, the quick chips), item and session notes.
+
+**2.4.1 Core files and signatures**
+
+```ts
+// src/i18n/locale.ts
+export type Locale = 'tr' | 'en';
+export const LOCALES: readonly Locale[] = ['tr', 'en'];
+export const DEFAULT_LOCALE: Locale = 'tr';
+export const LOCALE_TAGS: Record<Locale, string> = { tr: 'tr-TR', en: 'en-US' }; // BCP-47 tags used with Intl
+export function isLocale(x: unknown): x is Locale;
+
+// src/i18n/messages.ts  (does not import any dictionary, so there is no type cycle)
+export type PluralMessage = { readonly one: string; readonly other: string };
+export type Message = string | PluralMessage;
+/** Same keys as T. A plain string stays a string, a plural object stays a plural object. */
+export type Messages<T> = { [K in keyof T]: T[K] extends string ? string : PluralMessage };
+
+// src/i18n/types.ts
+import type { tr } from './tr';
+export type TranslationKey = keyof typeof tr;          // 'workout.start', 'domain.day.mon.short', ...
+export type TParams = Record<string, string | number>;
+export type TFunction = (key: TranslationKey, params?: TParams) => string;
+/** A translatable message returned by pure domain code (never a final string). The UI renders t(ref.key, ref.params). */
+export interface MessageRef { key: TranslationKey; params?: TParams }
+
+// src/i18n/translate.ts  (pure, no React)
+export const LANGUAGE_STORAGE_KEY = 'overload.language';
+export function translate(locale: Locale, key: TranslationKey, params?: TParams): string;
+export function getLocale(): Locale;               // current UI locale (module state, written by I18nProvider)
+export function setCurrentLocale(l: Locale): void;  // called by I18nProvider only
+export function tStatic(key: TranslationKey, params?: TParams): string; // translate(getLocale(), ...) for non-React code (class ErrorBoundary)
+export function readBootLocale(): Locale;          // localStorage[LANGUAGE_STORAGE_KEY] if a valid Locale, else DEFAULT_LOCALE; never throws
+
+// src/i18n/I18nProvider.tsx
+export function I18nProvider(p: { children: React.ReactNode }): JSX.Element;   // must be rendered INSIDE RepositoryProvider
+export function useT(): { t: TFunction; locale: Locale };                       // throws without provider
+export function useLocale(): { locale: Locale; setLocale: (l: Locale) => Promise<void> };
+
+// src/i18n/repoErrorText.ts
+export function repoErrorText(t: TFunction, e: unknown): string;
+// RepoError → common.error.<...> (see §2.4.4); anything else → common.error.generic
+
+// src/i18n/index.ts: re-exports everything above (components import from '../../i18n')
+```
+
+`translate()` behavior:
+- Looks up the dictionary for `locale`. A plural message (`{one, other}`) requires `params.count`; it picks `one` when `new Intl.PluralRules(LOCALE_TAGS[locale]).select(count) === 'one'`, otherwise `other`.
+- Interpolation: each `{name}` placeholder (`/\{(\w+)\}/g`) is replaced with `String(params[name])`. Callers pass already formatted strings (`formatKg(…, locale)`); numbers are stringified as they are. An unknown placeholder is left untouched.
+- A missing key returns the key itself (and `console.warn` in dev). This cannot happen when typecheck passes.
+- Plural examples: `common.setCount` = tr `{ one: '{count} set', other: '{count} set' }`, en `{ one: '{count} set', other: '{count} sets' }`.
+
+`I18nProvider` behavior:
+- Initial locale is `readBootLocale()`. It then reads `Settings.language` through `useRepository()` (`getSettings()` on mount and again on every `subscribe` event for `settings` or `all`, no dependency on `useRepoQuery`) and adopts it (the Settings record is the source of truth; `localStorage` is only a boot hint that avoids a flash of Turkish on reload).
+- On every locale change it calls `setCurrentLocale`, sets `document.documentElement.lang = locale`, and writes `localStorage` (inside try/catch).
+- `setLocale(l)` updates state first (the UI switches immediately), then `await repo.updateSettings({ language: l })`. Because the provider also listens to repo changes, `importAll` / `wipeAll` / future sync update the language too.
+- `t` is memoized per locale, so it is safe in dependency arrays.
+- Until A1 lands, the Phase 0 `main.tsx` stub may omit `I18nProvider` (the repository glue is still a stub); `translate()` and `tStatic()` work without it.
+
+**2.4.2 Dictionaries: one file per namespace per language (no shared file, so no merge conflicts)**
+
+```
+src/i18n/tr/<ns>.ts   source of truth, `as const`
+src/i18n/en/<ns>.ts   typed with Messages<typeof tr's export>
+src/i18n/tr/index.ts  merges all namespaces into `tr`           (Phase 0, frozen)
+src/i18n/en/index.ts  merges into `en: Messages<typeof tr>`      (Phase 0, frozen)
+```
+
+| Namespace (key prefix) | Used by | Owner |
+|---|---|---|
+| `common.*` (shared buttons, counts, error texts) | everyone | D |
+| `nav.*` (tab bar) | D | D |
+| `pwa.*` (splash, error screens, install hint, update prompt, backup banner) | D | D |
+| `domain.*` (weekday names, muscle groups, default titles, durations, validation messages) | everyone, through §3.3 functions | A |
+| `today.*`, `workout.*`, `program.*`, `exercises.*` | B screens | B |
+| `progress.*`, `history.*`, `settings.*` | C screens | C |
+
+The 11 namespaces are fixed. The two `index.ts` files list all of them and are written in Phase 0, together with one empty stub file per namespace per language, so nobody edits an index. Adding a namespace needs the lead. A package that needs a key in a namespace it does not own puts the key in one of its own namespaces. Duplicating a short word is fine.
+
+```ts
+// src/i18n/tr/workout.ts
+import type { Message } from '../messages';
+export const workout = {
+  'workout.finish': 'Bitir',
+  'workout.finishSummary.volume': '{value} kg hacim',
+  'workout.lastTime': 'Geçen sefer ({date}): {sets}',
+  'workout.sets': { one: '{count} set', other: '{count} set' },
+} as const satisfies Record<`workout.${string}`, Message>;   // a key outside the namespace prefix is a type error
+
+// src/i18n/en/workout.ts
+import type { Messages } from '../messages';
+import type { workout as tr } from '../tr/workout';
+export const workout: Messages<typeof tr> = {                // missing key, extra key, or string/plural mismatch is a type error
+  'workout.finish': 'Finish',
+  'workout.finishSummary.volume': '{value} kg volume',
+  'workout.lastTime': 'Last time ({date}): {sets}',
+  'workout.sets': { one: '{count} set', other: '{count} sets' },
+};
+
+// src/i18n/tr/index.ts
+import { common } from './common'; /* nav, pwa, domain, today, workout, program, exercises, progress, history, settings */
+export const tr = { ...common, ...nav, ...pwa, ...domain, ...today, ...workout, ...program, ...exercises, ...progress, ...history, ...settings } as const;
+// src/i18n/en/index.ts: same imports from the en files; export const en: Messages<typeof tr> = { ...common, ... };
+```
+Rules:
+- Keys are flat dotted strings, `<namespace>.<camelCase>` with optional dotted sub-groups (`workout.menu.swap`).
+- A key that depends on a count is a plural object in **both** languages (in `tr`, `one` and `other` are equal). Its `count` param is required.
+- A message never contains HTML or markup. Text with inline emphasis is split into several keys (see InstallHint, §4.5).
+- Placeholder names must be identical in tr and en (a test checks this).
+- Emoji or symbols that are part of a string (`↑`, `✓`, `🏆`) stay in the string in both languages.
+
+**2.4.3 Persistence and `<html lang>`**
+- `Settings.language` is stored in the existing settings table like any other setting (§2.1, §2.2). Default `'tr'`.
+- `<html lang="tr">` in `index.html` is the static initial value. `I18nProvider` rewrites `document.documentElement.lang` at runtime.
+- The PWA manifest stays `lang: 'tr'`. It is static and cannot follow the in-app language, and that is accepted.
+- `localStorage['overload.language']` is a boot hint only; the Settings row wins.
+- `wipeAll()` keeps `language` (it is a UI preference, not data). `importAll()` applies the file's `settings.language` (defaulting to `'tr'` when the file has none).
+
+**2.4.4 Seed keys that Phase 0 writes (tr + en) so every package compiles and shares wording**
+- `common.*`: `back`, `cancel`, `ok`, `save`, `delete`, `edit`, `close`, `notFound`, `saveFailed`, `exerciseCount` (plural), `setCount` (plural), `volumeKg` (`{value} kg hacim` / `{value} kg volume`), `error.generic`, `error.notFound`, `error.activeSession`, `error.invalidBackup`, `error.storage`, `error.quota`, `error.nameBlank`, `error.nameDuplicate`.
+- `domain.*`: `day.<mon|tue|wed|thu|fri|sat|sun>.<short|long>` (14 keys), `muscle.<chest|shoulders|back|biceps|triceps|legs|abs|other>` (8 keys), `freeWorkout`, `restDay`, `duration.hm` (`{h} sa {m} dk` / `{h} h {m} min`), `duration.m` (`{m} dk` / `{m} min`), `validation.targetSets`, `validation.repMin`, `validation.repMax`, `validation.repRange` (each with the numeric bounds as params).
+- `repoErrorText` mapping: `NOT_FOUND`, `ACTIVE_SESSION_EXISTS`, `INVALID_BACKUP`, `STORAGE` map to the `common.error.*` key of the same meaning. `STORAGE` with message `'QUOTA_EXCEEDED'` → `error.quota`; `VALIDATION` with message `'NAME_BLANK'` / `'NAME_DUPLICATE'` → `error.nameBlank` / `error.nameDuplicate`; anything else → `error.generic`.
 
 ---
 
@@ -310,6 +447,8 @@ import type {
 export type RepoErrorCode =
   | 'NOT_FOUND' | 'ACTIVE_SESSION_EXISTS' | 'INVALID_BACKUP' | 'VALIDATION' | 'STORAGE';
 
+/** `message` is a stable English identifier for logs and tests (e.g. 'QUOTA_EXCEEDED', 'NAME_DUPLICATE'). It is never shown to the user:
+ *  UI text comes from `repoErrorText(t, e)` (§2.4). */
 export class RepoError extends Error {
   constructor(public code: RepoErrorCode, message: string) { super(message); this.name = 'RepoError'; }
 }
@@ -321,9 +460,9 @@ export interface Repository {
   subscribe(listener: (e: ChangeEvent) => void): () => void;
 
   // ---- exercises ----
-  listExercises(): Promise<Exercise[]>;                         // non-deleted, sorted by name (tr collation)
+  listExercises(): Promise<Exercise[]>;                         // non-deleted, sorted by name (tr collation, independent of the UI language: names are data)
   getExercise(id: string): Promise<Exercise | undefined>;
-  createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise>; // VALIDATION if name blank or duplicate (case/diacritic-insensitive)
+  createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise>; // VALIDATION ('NAME_BLANK' | 'NAME_DUPLICATE') if name blank or duplicate (case/diacritic-insensitive)
   updateExercise(id: string, patch: Partial<Pick<Exercise, 'name' | 'muscleGroup'>>): Promise<Exercise>;
 
   // ---- program ----
@@ -354,13 +493,13 @@ export interface Repository {
 
   // ---- settings ----
   getSettings(): Promise<Settings>;                              // merged with DEFAULT_SETTINGS
-  updateSettings(patch: Partial<Settings>): Promise<Settings>;
+  updateSettings(patch: Partial<Settings>): Promise<Settings>;   // VALIDATION if patch.language is not in LOCALES
 
   // ---- backup ----
   exportAll(): Promise<BackupFile>;
   /** Validates + migrates; on success REPLACES all data in one transaction; emits {table:'all'}. INVALID_BACKUP on failure (data untouched). */
   importAll(raw: unknown): Promise<ImportResult>;
-  /** Deletes everything and re-seeds. */
+  /** Deletes everything and re-seeds. Keeps Settings.language (UI preference, not data); every other setting resets. */
   wipeAll(): Promise<void>;
 }
 ```
@@ -445,6 +584,7 @@ export function setEntryNote(s: WorkoutSession, entryId: string, note: string): 
 export function finalizeSession(s: WorkoutSession, nowIso: string): WorkoutSession;
 // drops sets with done=false; keeps entries even if empty; status 'completed'; finishedAt = nowIso (unless already set)
 export function buildSessionFromDay(day: ProgramDay | null, date: LocalDate, nowIso: string): WorkoutSession;
+// title = day?.title.trim() || null (never a translated string); a null day gives a free session with title null
 ```
 
 `src/domain/programOps.ts`
@@ -453,7 +593,7 @@ export function addProgramItem(day: ProgramDay, exerciseId: string, t?: Partial<
 export function updateProgramItem(day: ProgramDay, itemId: string, patch: Partial<Omit<ProgramItem,'id'>>): ProgramDay;
 export function removeProgramItem(day: ProgramDay, itemId: string): ProgramDay;
 export function moveProgramItem(day: ProgramDay, itemId: string, dir: -1 | 1): ProgramDay;
-export function validateProgramItem(item: ProgramItem): string | null; // Turkish error message or null
+export function validateProgramItem(item: ProgramItem): MessageRef | null; // MessageRef (§2.4) with a domain.validation.* key, or null. Never a final string: UI shows t(ref.key, ref.params)
 // targetSets 1..10 int; repMin 1..50 int; repMax >= repMin, <= 50
 ```
 
@@ -462,22 +602,35 @@ export function validateProgramItem(item: ProgramItem): string | null; // Turkis
 export function todayLocal(now?: Date): LocalDate;            // 'YYYY-MM-DD' local
 export function dayKeyForDate(d: Date): DayKey;               // JS getDay 0=Sun → 'sun'
 export function parseLocalDate(s: LocalDate): Date;           // local midnight
-export const DAY_LABELS: Record<DayKey, { short: string; long: string }>;
-// mon {Pzt, Pazartesi} tue {Sal, Salı} wed {Çar, Çarşamba} thu {Per, Perşembe} fri {Cum, Cuma} sat {Cmt, Cumartesi} sun {Paz, Pazar}
+export function dayLabel(key: DayKey, form: 'short' | 'long', locale: Locale): string;
+// thin wrapper: translate(locale, `domain.day.${key}.${form}`)  (replaces the old DAY_LABELS constant)
+// tr: mon {Pzt, Pazartesi} tue {Sal, Salı} wed {Çar, Çarşamba} thu {Per, Perşembe} fri {Cum, Cuma} sat {Cmt, Cumartesi} sun {Paz, Pazar}
+// en: mon {Mon, Monday} tue {Tue, Tuesday} wed {Wed, Wednesday} thu {Thu, Thursday} fri {Fri, Friday} sat {Sat, Saturday} sun {Sun, Sunday}
 ```
 
-`src/domain/format.ts`
+`src/domain/format.ts`: **every function that produces user-visible text takes a required `locale: Locale` parameter** (from `useT()`). It is the second parameter, right after the value and before any optional parameter. There are no defaults, so a forgotten locale is a compile error. Intl tags come from `LOCALE_TAGS` (tr → `tr-TR`, en → `en-US`). Tests assume Node 22 with full ICU.
 ```ts
-export function formatKg(n: number): string;          // tr-TR, max 2 fraction digits, no unit: 82.5 → '82,5'
-export function formatNumber(n: number, maxFrac?: number): string; // tr-TR grouping: 12500 → '12.500'
-export function formatDate(d: LocalDate): string;     // '12 Ara 2026'
-export function formatDateShort(d: LocalDate): string;// '12 Ara'
-export function formatDuration(min: number): string;  // '1 sa 5 dk' / '48 dk'
-export function formatSets(sets: PerformedSet[]): string; // '80×6, 80×5' (kg omitted; uses formatKg)
-export function parseDecimal(s: string): number | null;   // accepts ',' or '.', trims; '' → null; NaN → null
-export function normalizeForSearch(s: string): string;    // toLocaleLowerCase('tr'), ı→i ş→s ğ→g ü→u ö→o ç→c, trim
-export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string>;
-// chest Göğüs, shoulders Omuz, back Sırt, biceps Biceps, triceps Triceps, legs Bacak, abs Karın, other Diğer
+import type { Locale } from '../i18n/locale';
+export function formatKg(n: number, locale: Locale): string;       // max 2 fraction digits, no unit. tr 82.5 → '82,5'; en 82.5 → '82.5'
+export function formatNumber(n: number, locale: Locale, maxFrac?: number): string; // tr 12500 → '12.500'; en 12500 → '12,500'
+export function formatDate(d: LocalDate, locale: Locale): string;      // tr '12 Ara 2026'; en 'Dec 12, 2026'
+export function formatDateShort(d: LocalDate, locale: Locale): string; // tr '12 Ara'; en 'Dec 12'
+export function formatMonthYear(d: LocalDate, locale: Locale): string; // tr 'Aralık 2026'; en 'December 2026' (history month headers)
+export function formatTime(iso: ISODateTime, locale: Locale): string; // device time zone. tr '18:42'; en '6:42 PM'
+export function formatDuration(min: number, locale: Locale): string;  // tr '1 sa 5 dk' / '48 dk'; en '1 h 5 min' / '48 min' (keys domain.duration.*)
+export function formatSets(sets: PerformedSet[], locale: Locale): string; // tr '80×6, 82,5×5'; en '80×6, 82.5×5' (kg omitted; uses formatKg)
+export function parseDecimal(s: string): number | null;
+// LOCALE-INDEPENDENT: accepts ',' or '.' as the decimal separator whatever the UI language; trims; '' → null; NaN → null.
+// No thousands-separator support ('1.234' parses as 1.234).
+export function normalizeForSearch(s: string): string;
+// LOCALE-INDEPENDENT: toLocaleLowerCase('tr'), ı→i ş→s ğ→g ü→u ö→o ç→c, trim. Exercise names are data, so search folds Turkish diacritics in both UI languages.
+export function muscleGroupLabel(g: MuscleGroup, locale: Locale): string;  // translate(locale, `domain.muscle.${g}`); replaces the old MUSCLE_GROUP_LABELS constant
+// tr: chest Göğüs, shoulders Omuz, back Sırt, biceps Biceps, triceps Triceps, legs Bacak, abs Karın, other Diğer
+// en: chest Chest, shoulders Shoulders, back Back, biceps Biceps, triceps Triceps, legs Legs, abs Abs, other Other
+export function dayTitle(day: Pick<ProgramDay, 'id' | 'title' | 'isRest'>, locale: Locale): string;
+// day.title.trim() || (day.isRest ? translate(locale, 'domain.restDay') : dayLabel(day.id, 'long', locale))
+export function sessionTitle(s: Pick<WorkoutSession, 'title' | 'dayKey'>, locale: Locale): string;
+// s.title ?? (s.dayKey ? dayLabel(s.dayKey, 'long', locale) : translate(locale, 'domain.freeWorkout'))
 ```
 
 `src/domain/ids.ts`: `export function newId(): string;` (uses `crypto.randomUUID` when present, otherwise an RFC4122 v4 fallback built on `crypto.getRandomValues`).
@@ -489,13 +642,13 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string>;
 - Dexie queries: `db.sessions.where('exerciseIds').equals(id).toArray()`, then filter `status==='completed' && deletedAt===null`.
 - `MemoryRepository` stores data in-memory with the same seed and the same `subscribe` semantics. It is used by `VITE_REPO=memory`, B/C development before Dexie lands, and tests.
 - Every write emits a change event *after* commit. `importAll` and `wipeAll` emit `{table:'all'}`.
-- Wrap Dexie errors as `RepoError('STORAGE', …)`. QuotaExceededError gets the message `'Depolama alanı dolu.'`.
+- Wrap Dexie errors as `RepoError('STORAGE', …)`. QuotaExceededError becomes `RepoError('STORAGE', 'QUOTA_EXCEEDED')`. Error messages are English identifiers; user-facing text is produced by `repoErrorText` (§2.4).
 
 ### 3.5 Seed (`src/data/seed.ts`, package A)
 
 `export const SEED_VERSION = 1; export function seedExercises(nowIso): Exercise[]; export function seedProgram(nowIso): ProgramDay[];`
 
-Exercises. Names stay exactly as the user wrote them.
+Exercises. Names stay exactly as the user wrote them, and are never translated (§0 rule 9).
 
 | id | name | muscleGroup |
 |---|---|---|
@@ -542,7 +695,7 @@ Program. Format: item id → exerciseId, sets, repMin-repMax, intensity. `note` 
   - wed-3 leg-extension 2, 8-10, "Failure"
   - wed-4 lying-leg-curl 3, 8-10, "RIR 1"
   - wed-5 cable-crunch 3, 10-10, ""
-- **thu**, 4, "Dinlenme", isRest true, items []
+- **thu**, 4, title `''`, isRest true, items []
 - **fri**, 5, "Omuz / Göğüs / Triceps":
   - fri-1 shoulder-press-machine 2, 6-8, "RIR 1"
   - fri-2 lateral-raise 3, 8-10, "Failure"
@@ -559,22 +712,26 @@ Program. Format: item id → exerciseId, sets, repMin-repMax, intensity. `note` 
   - sat-5 leg-extension 2, 6-8, "Failure"
   - sat-6 lying-leg-curl 1, 8-10, "Failure"
   - sat-7 cable-crunch 3, 10-10, ""
-- **sun**, 7, "Dinlenme", isRest true, items []
+- **sun**, 7, title `''`, isRest true, items []
+
+The day titles above are the user's own data and stay Turkish in both UI languages. The two rest days are seeded with an empty title as a marker; the UI renders them with `dayTitle()` ("Dinlenme" / "Rest day"). Sessions snapshot `title` as `null` for free workouts and for days with an empty title (§2.1), so no translated text is ever persisted.
 
 ### 3.6 Backup (`src/data/backup.ts`, package A)
 ```ts
 export function isBackupFile(x: unknown): x is BackupFile;           // structural guard
-export function migrateBackup(raw: unknown): BackupFile;             // throws RepoError('INVALID_BACKUP', Turkish message)
-export function backupFileName(now?: Date): string;                  // 'antrenman-yedek-2026-12-12.json'
+export function migrateBackup(raw: unknown): BackupFile;             // throws RepoError('INVALID_BACKUP', <English identifier, e.g. 'WRONG_APP'>)
+export function backupFileName(now?: Date): string;                  // 'overload-backup-2026-12-12.json'
 ```
 Validation checks:
-- `app === 'antrenman-defteri'`
+- `app === 'overload'`
 - `formatVersion` is a known version
 - arrays exist
 - every exercise, programDay and session has a string `id`
 - `programDays.length === 7`
 - every session's `entries[].exerciseId` refers to an exercise present in the file
 - numbers are finite
+- `settings.language`, when present, is in `LOCALES`. A backup without it is valid and gets `'tr'` (no `formatVersion` bump, the change is additive)
+- every session `title` is a string or `null`. On import, a legacy `title` equal to `'Serbest antrenman'` with `dayKey === null` is normalized to `null`
 
 `exportAll()` includes soft-deleted rows. `importAll()` sets `exerciseIds` again on each session.
 
@@ -602,7 +759,7 @@ The file download/share UI lives in package C (§4.5).
 
 - Every screen is `export function XScreen(): JSX.Element` with no props. Screens read params with `useParams`.
 - Unknown ids show `EmptyState` with the title "Bulunamadı" and a back link.
-- **Bottom tab bar** (D) has 5 tabs, each with an icon and label: Bugün `/today`, Program `/program`, İlerleme `/progress`, Geçmiş `/history`, Ayarlar `/settings`.
+- **Bottom tab bar** (D) has 5 tabs, each with an icon and label: Bugün `/today`, Program `/program`, İlerleme `/progress`, Geçmiş `/history`, Ayarlar `/settings`. Labels come from `nav.today`, `nav.program`, `nav.progress`, `nav.history`, `nav.settings` (Turkish shown here; English in §4.6).
   - Active state follows the first path segment (`/workout` belongs to Bugün).
   - Icons are inline SVG in `BottomNav.tsx`, with no icon library.
   - When an input or textarea is focused, the bar is hidden with `body:has(input:focus, textarea:focus) .bottom-nav { display:none }`, so the iOS keyboard never pushes it into the content.
@@ -613,14 +770,14 @@ The file download/share UI lives in package C (§4.5).
 ```ts
 // PageHeader.tsx — sticky, includes safe-area top padding
 export function PageHeader(p: { title: string; subtitle?: string; backTo?: string; right?: React.ReactNode }): JSX.Element;
-// backTo renders a '‹ Geri' button (aria-label 'Geri') that navigates to that route.
+// backTo renders a '‹ <t('common.back')>' button (label and aria-label from common.back: 'Geri' / 'Back') that navigates to that route.
 
 // BottomSheet.tsx — modal sheet from bottom, backdrop click / Escape closes, focus trapped, max-height 85dvh, scrollable, safe-area bottom padding. Rendered via portal into document.body.
 export function BottomSheet(p: { open: boolean; title?: string; onClose: () => void; children: React.ReactNode }): JSX.Element | null;
 
 // ConfirmSheet.tsx — built on BottomSheet
 export function ConfirmSheet(p: { open: boolean; title: string; message?: string; confirmLabel: string;
-  cancelLabel?: string /* default 'Vazgeç' */; destructive?: boolean; onConfirm: () => void; onCancel: () => void }): JSX.Element | null;
+  cancelLabel?: string /* default t('common.cancel'): 'Vazgeç' / 'Cancel' */; destructive?: boolean; onConfirm: () => void; onCancel: () => void }): JSX.Element | null;
 
 // EmptyState.tsx
 export function EmptyState(p: { title: string; description?: string; action?: React.ReactNode }): JSX.Element;
@@ -633,6 +790,8 @@ export function SegmentedControl<T extends string>(p: { options: { value: T; lab
 export function toast(message: string, opts?: { kind?: 'info' | 'success' | 'error'; durationMs?: number /* 2500 */ }): void;
 export function ToastHost(): JSX.Element; // mounted once by App, above bottom nav
 ```
+
+Primitives contain no hardcoded text: default labels and `aria-label`s (back, cancel, close) come from `common.*` through `useT()`; every other string arrives as an already translated prop. `toast()` and `ConfirmSheet` take final strings, so callers always pass `t(...)`.
 
 **Global CSS class contract** (`src/styles/global.css`, D). B and C may use these classes and tokens. Everything else goes in their own `*.module.css`.
 - Tokens on `:root`:
@@ -661,12 +820,12 @@ export function ToastHost(): JSX.Element; // mounted once by App, above bottom n
 ### 4.3 Package B screens (workout + program)
 
 **TodayScreen `/today`**
-1. If `getActiveSession()` returns a session, show a prominent card at the top: "Devam eden antrenman", the session title, a start time like "Başlangıç 18:42", a primary button "Devam Et" that goes to `/workout/:id`, and a ghost button "İptal et" that opens a ConfirmSheet ("Antrenman silinsin mi?", destructive) and calls `deleteSession`. Below this card, do not show the start UI.
+1. If `getActiveSession()` returns a session, show a prominent card at the top: "Devam eden antrenman", the session title (`sessionTitle(session, locale)`), a start time like "Başlangıç 18:42" (`formatTime(startedAt, locale)`; en "Started 6:42 PM"), a primary button "Devam Et" that goes to `/workout/:id`, and a ghost button "İptal et" that opens a ConfirmSheet ("Antrenman silinsin mi?", destructive) and calls `deleteSession`. Below this card, do not show the start UI.
 2. Otherwise:
-   - A day chip row with 7 chips (Pzt…Paz). The default selection is `dayKeyForDate(new Date())`.
-   - The header shows the long day name plus the day title.
+   - A day chip row with 7 chips (`dayLabel(key, 'short', locale)`: Pzt…Paz / Mon…Sun). The default selection is `dayKeyForDate(new Date())`.
+   - The header shows `dayLabel(key, 'long', locale)` plus `dayTitle(day, locale)`.
    - If the selected day is a rest day: show `EmptyState` "Bugün dinlenme günü" with the description "Başka bir gün seçerek yine de antrenman yapabilirsin."
-   - Otherwise show a preview list of the items: exercise name, the target formatted `2 × 5–6 · RIR 1`, and on a second muted line "Son: 80×6, 80×5 · 3 Ara" from `getLastPerformances`. If a progression hint applies, add the badge `↑ 82,5 kg`.
+   - Otherwise show a preview list of the items: exercise name, the target formatted `2 × 5–6 · RIR 1`, and on a second muted line "Son: 80×6, 80×5 · 3 Ara" from `getLastPerformances` (`formatSets` + `formatDateShort`; en "Last: 80×6, 80×5 · Dec 3"). If a progression hint applies, add the badge `↑ 82,5 kg` (`formatKg`; en `↑ 82.5 kg`).
    - Show a sticky bottom primary button `btn-lg btn-block` "Antrenmanı Başlat". It calls `startSession(dayKey)` and navigates to `/workout/:id`.
    - Show a secondary link button "Serbest antrenman" that calls `startSession(null)`.
    - Items with an empty program day are fine: the session starts empty and the user adds exercises.
@@ -674,21 +833,21 @@ export function ToastHost(): JSX.Element; // mounted once by App, above bottom n
 **WorkoutScreen `/workout/:sessionId`**
 - Loading: `getSession(id)` once into **local state** (`useState<WorkoutSession>`).
   - Do not re-render inputs from `useRepoQuery` while the user is typing.
-  - Each edit runs: apply a `sessionOps` function → `setSession(next)` → `repo.saveSession(next)`. On failure, show `toast('Kaydedilemedi', {kind:'error'})`.
+  - Each edit runs: apply a `sessionOps` function → `setSession(next)` → `repo.saveSession(next)`. On failure, show `toast(t('common.saveFailed'), {kind:'error'})`.
   - Note text saves are debounced by 500 ms. Set saves are immediate.
 - `getLastPerformances(exerciseIds, { excludeSessionId })` and `getSettings()` are read with `useRepoQuery`.
-- **Header:** title, `formatDate(date)`, a running timer "mm:ss" or "1 sa 5 dk" from `startedAt` that updates every 30 s, and a right-side button "Bitir".
+- **Header:** `sessionTitle(session, locale)`, `formatDate(date, locale)`, a running timer "mm:ss" or `formatDuration` ("1 sa 5 dk" / "1 h 5 min") from `startedAt` that updates every 30 s, and a right-side button "Bitir".
 - **Entry card** (`ExerciseEntryCard`), one per entry, all expanded and stacked:
   - Line 1: exercise name (bold), plus a `⋯` menu button (`.btn-icon`, aria-label "Seçenekler").
   - Line 2 (muted): `Hedef: 2 × 5–6 · RIR 1`. If `source==='swap'`, append "(yerine: <original name>)".
-  - Line 3 (muted, only if a LastPerformance exists): `Geçen sefer (3 Ara): 80×6, 80×5`.
+  - Line 3 (muted, only if a LastPerformance exists): `Geçen sefer (3 Ara): 80×6, 80×5` (`formatDateShort`, `formatSets`; en `Last time (Dec 3): 80×6, 80×5`).
   - Progression badge: if `progressionHint(last.sets, entry.targetSets, entry.repMax, settings.weightIncrementKg)` returns a hint, show `.badge-accent` with "↑ Ağırlığı artır: 82,5 kg dene".
   - **Set rows** (`SetRow`). Grid: `[#] [kg stepper] [tekrar stepper] [✓]`, fitting 343 px of content width at 375 px.
     - `NumberStepper` is `[−] [input] [+]`. Buttons are 40×48 and the input is ≥56 px wide.
     - The weight input uses `inputMode="decimal"` and steps by `settings.weightIncrementKg`.
     - The reps input uses `inputMode="numeric"` and steps by 1.
     - The stepper never goes below 0, and below 1 for reps.
-    - Inputs keep a draft *string*. Commit with `parseDecimal` on blur, on Enter, or on any ± tap. **Turkish iOS keyboards type ',' as the decimal separator, so parseDecimal must accept it.**
+    - Inputs keep a draft *string*. Commit with `parseDecimal` on blur, on Enter, or on any ± tap. **Turkish iOS keyboards type ',' as the decimal separator, so parseDecimal must accept it.** Parsing accepts ',' and '.' in both UI languages; committed values are displayed with the locale's separator (`formatKg`: '82,5' in tr, '82.5' in en).
     - **Placeholders** come from last time: set i uses `last.sets[i]`, falling back to the last element. Show them as the input placeholder in muted color.
     - **✓ button** (48×48):
       - If weight is empty, it takes the placeholder weight. If reps is empty, it takes the placeholder reps.
@@ -706,7 +865,7 @@ export function ToastHost(): JSX.Element; // mounted once by App, above bottom n
   - Swaps and adds **never** change the program.
 - Bottom of the list: "+ Egzersiz ekle" → ExercisePicker → `addEntry`, using program targets defaults.
 - **Finish flow:** "Bitir" → `FinishSheet`.
-  - It shows `sessionStats`: "5 egzersiz · 14 set · 8.420 kg hacim · 52 dk".
+  - It shows `sessionStats`: "5 egzersiz · 14 set · 8.420 kg hacim · 52 dk" (en "5 exercises · 14 sets · 8,420 kg volume · 52 min"), built from `common.exerciseCount`, `common.setCount`, `common.volumeKg` and `formatDuration`, joined with ' · '.
   - If any entry still has undone sets that contain values, warn: "Tamamlanmamış setler kaydedilmeyecek."
   - A session-level note textarea "Antrenman notu".
   - "Kaydet ve bitir" (primary) runs `finishSession(id)`.
@@ -721,39 +880,41 @@ export function ToastHost(): JSX.Element; // mounted once by App, above bottom n
 export function ExercisePicker(p: { open: boolean; title: string; excludeIds?: string[];
   onPick: (exercise: Exercise) => void; onClose: () => void }): JSX.Element | null;
 ```
-- A BottomSheet containing a search input (autofocus) and a list of exercises grouped by `MUSCLE_GROUP_LABELS`, filtered with `normalizeForSearch`.
+- A BottomSheet containing a search input (autofocus) and a list of exercises grouped by `muscleGroupLabel(group, locale)`, filtered with `normalizeForSearch`.
 - If the query has no exact match, show a final row "+ Yeni egzersiz: "<query>"". It opens an inline muscle-group chip selector, then calls `createExercise` and passes the result to `onPick`.
 
 **ProgramScreen `/program`**
-- A list of 7 days: long day name, title, and either "N egzersiz" or "Dinlenme". Tap → `/program/:dayKey`.
+- A list of 7 days: `dayLabel(key, 'long', locale)`, `dayTitle(day, locale)`, and either `common.exerciseCount` ("N egzersiz" / "N exercises") or the rest label ("Dinlenme" / "Rest day"). Tap → `/program/:dayKey`.
 
 **ProgramDayScreen `/program/:dayKey`**
 - Loads the day into local state. Each change saves immediately with `saveProgramDay`.
-- Editable title input. A rest-day toggle "Dinlenme günü".
+- Editable title input (user data; an empty title is allowed and renders as `dayTitle()`. The translated fallback text is never written into `title`). A rest-day toggle "Dinlenme günü".
   - Turning rest ON when the day has items asks for confirmation. The items are kept but hidden. `isRest` only affects the Today default.
 - Item list. Each row shows the name and `2 × 5–6 · RIR 1`, plus ↑ and ↓ `.btn-icon`s for reordering. Drag-and-drop is deliberately not used because it is unreliable on touch.
   - Tapping a row opens `ProgramItemEditor`, a BottomSheet with:
     - "Set sayısı" stepper
     - "Tekrar aralığı" with min and max steppers
-    - "Yoğunluk" text input plus quick chips: "RIR 1", "RIR 1-2", "RIR 1-Failure", "Failure", "—" (clear)
+    - "Yoğunluk" text input plus quick chips: "RIR 1", "RIR 1-2", "RIR 1-Failure", "Failure", "—" (clear). The chip values are data: stored as typed and identical in both languages. Only the "Yoğunluk" label and the clear chip's `aria-label` are translated.
     - "Not"
     - "Kaydet", and "Programdan kaldır" (danger, with confirm)
-  - Validation messages come from `validateProgramItem`.
+  - Validation messages: render `t(ref.key, ref.params)` for the `MessageRef` returned by `validateProgramItem`.
 - "+ Egzersiz ekle" → ExercisePicker → `addProgramItem`.
 - Footer link "Bu değişiklikler geçmiş antrenmanları etkilemez." (muted info text)
+
+**Package B i18n.** B writes `src/i18n/{tr,en}/{today,workout,program,exercises}.ts`. All strings quoted above are TR values; EN values follow §4.6 (for example "Start Workout", "Resume", "Finish", "Last time (Dec 3): 80×6, 80×5", "↑ Increase weight: try 82.5 kg", "Free workout", "Rest day"). Exercise names, day titles and intensity text are rendered untranslated.
 
 ### 4.4 Package C screens (progress, history, settings)
 
 **ProgressScreen `/progress`**
 - A search input and a list from `getExerciseSummaries()`.
-- Each row shows the name, `MUSCLE_GROUP_LABELS`, and a muted line "Son: 3 Ara · En ağır: 85 kg × 6".
+- Each row shows the name, `muscleGroupLabel(group, locale)`, and a muted line "Son: 3 Ara · En ağır: 85 kg × 6" (`formatDateShort`, `formatKg`; en "Last: Dec 3 · Heaviest: 85 kg × 6").
 - Exercises never performed appear at the bottom with the muted text "Henüz kayıt yok".
 - Tap → `/progress/:exerciseId`.
 
 **ExerciseProgressScreen `/progress/:exerciseId`**
 - PageHeader shows the exercise name with `backTo="/progress"`. The right-side button "Düzenle" opens a sheet to rename the exercise and change its muscle group (`updateExercise`).
-- `SegmentedControl` for the metric: "En ağır set" (topWeightKg), "Tahmini 1TM" (bestE1RM), "Hacim" (volumeKg).
-- `SegmentedControl` for the range: "3 Ay", "6 Ay", "1 Yıl", "Tümü". Default is "Tümü" if there are ≤ 30 points, otherwise "6 Ay".
+- `SegmentedControl` for the metric: "En ağır set" (topWeightKg), "Tahmini 1TM" (bestE1RM), "Hacim" (volumeKg); en "Top set", "Est. 1RM", "Volume".
+- `SegmentedControl` for the range: "3 Ay", "6 Ay", "1 Yıl", "Tümü" (en "3 mo", "6 mo", "1 yr", "All"). Default is "Tümü" if there are ≤ 30 points, otherwise "6 Ay".
 - **LineChart** (`src/features/progress/LineChart.tsx`, C):
   ```ts
   export interface ChartPoint { x: number /* epoch ms */; y: number; label: string /* tooltip text */ }
@@ -763,7 +924,7 @@ export function ExercisePicker(p: { open: boolean; title: string; excludeIds?: s
   - Responsive width: measure the container with ResizeObserver.
   - The x scale is a time scale. The y scale is nice-rounded with 4 gridlines and a 10% pad, and never goes below 0 unless the data does.
   - Draw a polyline plus point dots (r=4). The last point is highlighted with `--accent`.
-  - Tap or pointer near a point (nearest by x) selects it. Show a vertical guide and a tooltip card with the label, for example "3 Ara · 85 kg × 6 · 1TM 102".
+  - Tap or pointer near a point (nearest by x) selects it. Show a vertical guide and a tooltip card with the label, for example "3 Ara · 85 kg × 6 · 1TM 102" (en "Dec 3 · 85 kg × 6 · 1RM 102"). `LineChart` has no locale logic: `ExerciseProgressScreen` passes `formatX={ms => formatDateShort(…, locale)}`, `formatY` with `formatKg`/`formatNumber`, the point labels and the `ariaLabel`, all already translated.
   - Show at most 4 x-axis labels.
   - 0 points → EmptyState "Henüz veri yok". 1 point → a single dot plus the value text.
   - A visually hidden `<table>` lists the values for accessibility.
@@ -771,12 +932,13 @@ export function ExercisePicker(p: { open: boolean; title: string; excludeIds?: s
   - "En ağır set: 85 kg × 6 — 3 Ara"
   - "Tahmini 1TM: 102 kg (85×6) — 3 Ara"
   - "En yüksek hacim: 1.530 kg — 28 Kas"
-- **Geçmiş** list for this exercise, newest first: date, `formatSets(sets)`, and the note in muted text. Tap → `/history/:sessionId`.
+  - en: "Top set: 85 kg × 6 — Dec 3", "Est. 1RM: 102 kg (85×6) — Dec 3", "Highest volume: 1,530 kg — Nov 28" (card title "Personal records").
+- **Geçmiş** list for this exercise, newest first: `formatDate`, `formatSets(sets, locale)`, and the note in muted text. Tap → `/history/:sessionId`.
 
 **HistoryScreen `/history`**
 - Paginated with `listSessions({limit:30, offset})` and a "Daha fazla" button.
-- Rows are grouped by month header ("Aralık 2026").
-- Each row shows the date, the title, and a muted line from `sessionStats`: "6 egzersiz · 14 set · 8.420 kg".
+- Rows are grouped by month header ("Aralık 2026"; `formatMonthYear`, en "December 2026").
+- Each row shows `formatDate`, `sessionTitle(session, locale)`, and a muted line from `sessionStats`: "6 egzersiz · 14 set · 8.420 kg" (en "6 exercises · 14 sets · 8,420 kg", from `common.exerciseCount`/`common.setCount` and `formatNumber`).
 - Empty: EmptyState "Henüz antrenman yok" with an action button "Antrenmana başla" that goes to `/today`.
 
 **SessionDetailScreen `/history/:sessionId`**
@@ -788,26 +950,29 @@ export function ExercisePicker(p: { open: boolean; title: string; excludeIds?: s
   - "Sil" → ConfirmSheet ("Bu antrenman silinsin mi? Bu işlem geri alınamaz.", destructive) → `deleteSession` → navigate to `/history`
 
 **SettingsScreen `/settings`**
-1. **Yedekleme** section
-   - "Son yedek: 3 Ara 2026", or "Hiç yedek alınmadı" shown with `.badge-warning`.
+1. **Dil / Language** section (first, so the control is easy to find even when the UI is in the wrong language)
+   - A `SegmentedControl<Locale>` with `ariaLabel` "Dil / Language" and two options labelled with their own names: "Türkçe" (`tr`) and "English" (`en`). These labels are identical in both languages. The section title is the bilingual text "Dil / Language" in both languages.
+   - The value is `useLocale().locale`. `onChange` calls `setLocale(v)`: the whole UI switches immediately, with no reload and no confirmation, and the choice is saved in `Settings.language` (§2.4).
+2. **Yedekleme** section
+   - "Son yedek: 3 Ara 2026" (`formatDate`; en "Last backup: Dec 3, 2026"), or "Hiç yedek alınmadı" shown with `.badge-warning`.
    - **"Dışa aktar (JSON)"**:
      - Run `exportAll()`, then `JSON.stringify(file, null, 2)`, then build a Blob of type `application/json`.
-     - If `navigator.canShare?.({ files: [file] })`, call `navigator.share({ files:[new File([blob], backupFileName(), {type:'application/json'})], title:'Antrenman yedeği' })`. This is the iOS standalone path, where the user picks "Dosyalara Kaydet". An AbortError from share means the user cancelled, so stay silent.
+     - If `navigator.canShare?.({ files: [file] })`, call `navigator.share({ files:[new File([blob], backupFileName(), {type:'application/json'})], title: t('settings.backup.shareTitle') /* 'Antrenman yedeği' / 'Workout backup' */ })`. This is the iOS standalone path, where the user picks "Dosyalara Kaydet". An AbortError from share means the user cancelled, so stay silent.
      - Otherwise use an `<a download>` object-URL fallback.
      - On success, run `updateSettings({ lastExportAt: now })` and `toast('Yedek oluşturuldu', {kind:'success'})`.
    - **"İçe aktar"**:
      - Use a hidden `<input type="file" accept="application/json,.json">`, then `file.text()`, then `JSON.parse`.
      - Show a ConfirmSheet: "Mevcut tüm veriler bu yedekle değiştirilecek." with a summary of the counts from the parsed file. Use `destructive` and the label "Değiştir".
      - Then call `importAll`. On success, toast "Yedek geri yüklendi". On `INVALID_BACKUP` or a parse error, toast "Geçersiz yedek dosyası" with `kind:'error'`.
-2. **Depolama** section, from `getStorageStatus()`:
-   - "Kalıcı depolama: Açık ✓ / Kapalı" (use a text checkmark, not an emoji) and "Kullanım: 1,2 MB".
+3. **Depolama** section, from `getStorageStatus()`:
+   - "Kalıcı depolama: Açık ✓ / Kapalı" (use a text checkmark, not an emoji) and "Kullanım: 1,2 MB" (`formatNumber(mb, locale, 1)`; en "Usage: 1.2 MB").
    - If not persisted and supported, show the button "Kalıcı depolama iste", which calls `requestPersistentStorage()` and then re-reads the status.
    - If not supported, show the text "Bu tarayıcı kalıcı depolamayı desteklemiyor. Düzenli yedek almayı unutma."
    - Always show this muted note: "iPhone'da Safari, uzun süre kullanılmayan sitelerin verilerini silebilir. Ana ekrana eklenmiş uygulamayı kullan ve düzenli yedek al."
-3. **Antrenman** section: "Ağırlık artışı" `SegmentedControl` with options 1 / 1,25 / 2,5 / 5 kg, saved with `updateSettings({weightIncrementKg})`.
-4. **Program** section: "Programı varsayılana sıfırla" → ConfirmSheet → `resetProgramToSeed()`.
-5. **Tehlikeli bölge** section: "Tüm verileri sil". It needs two confirmations; the second asks the user to type "SİL". Then call `wipeAll()`.
-6. Footer: "Sürüm {__APP_VERSION__}". `__APP_VERSION__` is a global string `define`d by D in `vite.config.ts` and declared in `src/vite-env.d.ts`.
+4. **Antrenman** section: "Ağırlık artışı" `SegmentedControl` with options 1 / 1,25 / 2,5 / 5 kg (labels built with `formatKg(v, locale)`: "1,25 kg" in tr, "1.25 kg" in en), saved with `updateSettings({weightIncrementKg})`.
+5. **Program** section: "Programı varsayılana sıfırla" → ConfirmSheet → `resetProgramToSeed()`.
+6. **Tehlikeli bölge** section: "Tüm verileri sil". It needs two confirmations; the second asks the user to type the confirmation word of the current language (`settings.wipeWord`: "SİL" in tr, "DELETE" in en). Both sides are compared through `normalizeForSearch`, so case and diacritics are forgiven. Then call `wipeAll()` (which keeps the selected language).
+7. Footer: "Sürüm {__APP_VERSION__}" (`settings.version` with a `{version}` param; en "Version {version}"). `__APP_VERSION__` is a global string `define`d by D in `vite.config.ts` and declared in `src/vite-env.d.ts`.
 
 Export reminder: package D's `AppLayout` shows a dismissible top banner "Son yedeğin üzerinden 7 günden fazla geçti. Ayarlar > Dışa aktar" when **all** of the following hold:
 - ≥ 1 completed session exists
@@ -816,17 +981,19 @@ Export reminder: package D's `AppLayout` shows a dismissible top banner "Son yed
 
 Dismissal lasts for the in-memory session only.
 
+**Package C i18n.** C writes `src/i18n/{tr,en}/{progress,history,settings}.ts`. All quoted strings are TR values; EN values follow §4.6 (for example "Heaviest set", "Personal records", "No workouts yet", "Start a workout", "Skipped", "Export (JSON)", "Import", "Replace", "Invalid backup file", "Backup restored"). Every date, weight, number and duration goes through the §3.3 functions with `locale`. `MuscleGroup` chips and labels use `muscleGroupLabel`.
+
 ### 4.5 Package D: app shell and PWA behavior
 - **`main.tsx` startup:**
-  1. Render a splash containing only "Yükleniyor…".
+  1. Render a splash containing only the `pwa.loading` text ("Yükleniyor…" / "Loading…"), via `translate(readBootLocale(), 'pwa.loading')` because no provider exists yet.
   2. `const repo = await createRepository()`.
-  3. Render `<RepositoryProvider repo={repo}><App/></RepositoryProvider>`.
+  3. Render `<RepositoryProvider repo={repo}><I18nProvider><App/></I18nProvider></RepositoryProvider>`. `I18nProvider` must sit inside `RepositoryProvider` because it reads `Settings.language`.
   4. Fire-and-forget `requestPersistentStorage()`, only if `getStorageStatus()` says it is not yet persisted.
-  - If `createRepository` throws, render the error screen "Veriler açılamadı" with the error message and a "Yeniden dene" button that reloads. This can happen, for example, in private mode.
-- **`App.tsx`:** HashRouter, routes, `AppLayout` (Outlet, `BottomNav`, `ToastHost`, `InstallHint`, `UpdatePrompt`, export banner), and an `ErrorBoundary` with the fallback "Bir şeyler ters gitti" plus a "Yenile" button.
+  - If `createRepository` throws, render the error screen "Veriler açılamadı" (texts via `translate(readBootLocale(), …)`) with the error message and a "Yeniden dene" button that reloads. This can happen, for example, in private mode.
+- **`App.tsx`:** HashRouter, routes, `AppLayout` (Outlet, `BottomNav`, `ToastHost`, `InstallHint`, `UpdatePrompt`, export banner), and an `ErrorBoundary` with the fallback "Bir şeyler ters gitti" plus a "Yenile" button (a class component, so it reads text with `tStatic`).
 - **`InstallHint`:**
   - iOS Safari and not standalone. Detect iOS with `/iPhone|iPad|iPod/` or (`navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1`). Detect standalone with `navigator.standalone === true || matchMedia('(display-mode: standalone)').matches`.
-    - Show a bottom card above the nav: "Uygulamayı yükle: Safari'de **Paylaş** simgesine dokun, ardından **Ana Ekrana Ekle**'yi seç." Include an inline share-icon SVG.
+    - Show a bottom card above the nav: "Uygulamayı yükle: Safari'de **Paylaş** simgesine dokun, ardından **Ana Ekrana Ekle**'yi seç." Include an inline share-icon SVG. The bold words are separate keys (`pwa.install.ios.before`, `pwa.install.ios.share`, `pwa.install.ios.middle`, `pwa.install.ios.addToHome`, `pwa.install.ios.after`) wrapped in `<strong>` by the component; dictionaries never contain markup.
     - Add the second line "Not: Safari'de girdiğin veriler ana ekran uygulamasına taşınmaz; yüklemeden önce antrenman girme." This is because iOS keeps separate storage for the Safari tab and the home-screen app.
     - "Tamam" sets `installHintDismissedAt`.
   - Android/Chromium: capture `beforeinstallprompt`, call `preventDefault`, and show the same card with the button "Yükle" that calls `prompt()`.
@@ -837,20 +1004,21 @@ Dismissal lasts for the in-memory session only.
   - `main` has `padding-bottom: calc(var(--nav-height) + var(--safe-bottom))`.
   - BottomNav is fixed at the bottom with `padding-bottom: var(--safe-bottom)` and `padding-left/right: env(safe-area-inset-left/right)`.
   - PageHeader top padding is `var(--safe-top)`.
+- **Language:** D mounts `I18nProvider` (§2.4), so `document.documentElement.lang` follows `Settings.language`. BottomNav labels, the backup banner, InstallHint, UpdatePrompt, ErrorBoundary and the splash all use `nav.*` / `pwa.*` / `common.*` keys. The backup banner ("Son yedeğin üzerinden 7 günden fazla geçti…") is `pwa.backupReminder`.
 - **`index.html` head:**
   - `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`
   - `<meta name="theme-color" content="#0f1115">`
   - `<meta name="apple-mobile-web-app-capable" content="yes">`
   - `<meta name="mobile-web-app-capable" content="yes">`
   - `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`
-  - `<meta name="apple-mobile-web-app-title" content="Antrenman">`
+  - `<meta name="apple-mobile-web-app-title" content="Overload">`
   - `<link rel="apple-touch-icon" href="apple-touch-icon-180x180.png">`
   - `<link rel="icon" href="favicon.ico" sizes="48x48">`
   - `<link rel="icon" href="icon.svg" type="image/svg+xml">`
-  - `<html lang="tr">`
-  - `<title>Antrenman Defteri</title>`
+  - `<html lang="tr">` (static initial value, correct for the default language; `I18nProvider` rewrites it at runtime)
+  - `<title>Overload</title>`
 - **Manifest** (via vite-plugin-pwa):
-  - `name: 'Antrenman Defteri'`, `short_name: 'Antrenman'`, `lang: 'tr'`
+  - `name: 'Overload'`, `short_name: 'Overload'`, `lang: 'tr'` (the manifest is static and cannot follow the in-app language; it stays `'tr'`)
   - `display: 'standalone'`, `orientation: 'portrait'`
   - `background_color` and `theme_color` both `'#0f1115'`
   - `start_url`, `scope` and `id` all equal to `base`
@@ -868,16 +1036,87 @@ Dismissal lasts for the in-memory session only.
 - **`.github/workflows/deploy.yml`:**
   - Triggers on push to `main` and on `workflow_dispatch`.
   - Permissions `pages: write` and `id-token: write`.
-  - Steps: checkout, setup-node 22 with npm cache, `npm ci`, `npm test -- --run`, `BASE_PATH=/antrenman-defteri/ npm run build`, `actions/upload-pages-artifact` (path `dist`), `actions/deploy-pages`.
+  - Steps: checkout, setup-node 22 with npm cache, `npm ci`, `npm test -- --run`, `BASE_PATH=/overload/ npm run build`, `actions/upload-pages-artifact` (path `dist`), `actions/deploy-pages`.
   - The README section, written by D, tells the user to set Settings → Pages → Source to "GitHub Actions".
   - If the repo is named differently, change `BASE_PATH` here. That is the only place.
 - `public/.nojekyll` is not needed with the Actions deploy, but it is harmless; include it.
 
-### 4.6 Turkish UI glossary (use these exact terms)
-- Tabs: Bugün, Program, İlerleme, Geçmiş, Ayarlar
-- Actions: Antrenmanı Başlat, Devam Et, Bitir, Kaydet ve bitir, Kaydet, Vazgeç, Sil, Düzenle, Geri, Set ekle, Egzersiz ekle, Egzersizi değiştir, Bu antrenmandan kaldır, Programdan kaldır, Yukarı taşı, Aşağı taşı, Not ekle, Dışa aktar, İçe aktar, Güncelle, Yükle, Tamam
-- Labels: Set, Tekrar, kg, Hedef, Geçen sefer, Son, Yoğunluk, Not, Antrenman notu, Dinlenme günü, Serbest antrenman, Hacim, En ağır set, Tahmini 1TM, Kişisel rekorlar, En yüksek hacim, Yeni rekor!, Ağırlığı artır, Atlandı, Henüz kayıt yok, Kalıcı depolama, Son yedek
-- Units and format: `80 kg × 6`, compact `80×6`, decimal comma `82,5`, thousands dot `8.420`, dates `3 Ara 2026`
+### 4.6 UI glossary, TR / EN (use these exact terms; each row is a dictionary key pair)
+
+| TR | EN |
+|---|---|
+| **Tabs** | |
+| Bugün | Today |
+| Program | Program |
+| İlerleme | Progress |
+| Geçmiş | History |
+| Ayarlar | Settings |
+| **Actions** | |
+| Antrenmanı Başlat | Start Workout |
+| Devam Et | Resume |
+| İptal et (discard the in-progress workout) | Discard |
+| Bitir | Finish |
+| Kaydet ve bitir | Save and finish |
+| Kaydet | Save |
+| Vazgeç | Cancel |
+| Sil | Delete |
+| Düzenle | Edit |
+| Geri | Back |
+| Set ekle | Add set |
+| Egzersiz ekle | Add exercise |
+| Egzersizi değiştir | Swap exercise |
+| Bu antrenmandan kaldır | Remove from this workout |
+| Programdan kaldır | Remove from program |
+| Yukarı taşı / Aşağı taşı | Move up / Move down |
+| Not ekle | Add note |
+| Dışa aktar / İçe aktar | Export / Import |
+| Değiştir (confirm of import) | Replace |
+| Güncelle | Update |
+| Yükle | Install |
+| Tamam | OK |
+| **Labels** | |
+| Set | Set |
+| Tekrar | Reps |
+| kg | kg |
+| Hedef | Target |
+| Geçen sefer | Last time |
+| Son | Last |
+| Yoğunluk | Intensity |
+| Not | Note |
+| Antrenman notu | Workout note |
+| Dinlenme günü / Dinlenme | Rest day |
+| Serbest antrenman | Free workout |
+| Devam eden antrenman | Workout in progress |
+| Hacim | Volume |
+| En ağır set | Top set (Heaviest set in the progress list) |
+| Tahmini 1TM (short: 1TM) | Est. 1RM (short: 1RM) |
+| Kişisel rekorlar | Personal records |
+| En yüksek hacim | Highest volume |
+| Yeni rekor! | New record! |
+| Ağırlığı artır | Increase weight |
+| Atlandı | Skipped |
+| Henüz kayıt yok | No records yet |
+| Bulunamadı | Not found |
+| Yükleniyor… | Loading… |
+| Yeni sürüm hazır | New version available |
+| Yedekleme / Depolama / Tehlikeli bölge | Backup / Storage / Danger zone |
+| Kalıcı depolama | Persistent storage |
+| Son yedek | Last backup |
+| Dil | Language (the control itself is titled "Dil / Language" in both languages; options "Türkçe" and "English" in both) |
+| **Weekdays (short / long)** | |
+| Pzt / Pazartesi, Sal / Salı, Çar / Çarşamba, Per / Perşembe | Mon / Monday, Tue / Tuesday, Wed / Wednesday, Thu / Thursday |
+| Cum / Cuma, Cmt / Cumartesi, Paz / Pazar | Fri / Friday, Sat / Saturday, Sun / Sunday |
+| **Muscle groups** | |
+| Göğüs, Omuz, Sırt, Biceps, Triceps, Bacak, Karın, Diğer | Chest, Shoulders, Back, Biceps, Triceps, Legs, Abs, Other |
+| **Units and format** | |
+| `80 kg × 6`, compact `80×6` | `80 kg × 6`, compact `80×6` |
+| decimal comma `82,5` | decimal point `82.5` |
+| thousands dot `8.420` | thousands comma `8,420` |
+| dates `3 Ara 2026`, short `3 Ara`, month `Aralık 2026` | dates `Dec 3, 2026`, short `Dec 3`, month `December 2026` |
+| durations `1 sa 5 dk`, `48 dk` | durations `1 h 5 min`, `48 min` |
+| counts `5 egzersiz · 14 set` | counts `5 exercises · 14 sets` (`1 exercise · 1 set`) |
+
+Not translated, in either language: exercise names, program day titles, `RIR` / `Failure` intensity text, notes.
 
 ---
 
@@ -926,6 +1165,23 @@ Dismissal lasts for the in-memory session only.
    │  └─ ui.module.css                D
    ├─ styles/
    │  └─ global.css                   D   (imported once in main.tsx)
+   ├─ i18n/                           (§2.4; contract files written by Phase 0, owned by D afterwards)
+   │  ├─ locale.ts                    D   (contract)
+   │  ├─ messages.ts                  D   (contract)
+   │  ├─ types.ts                     D   (contract)
+   │  ├─ translate.ts                 D   (contract)
+   │  ├─ I18nProvider.tsx             D   (contract)
+   │  ├─ index.ts                     D   (contract)
+   │  ├─ repoErrorText.ts             D   (Phase 0 stub, D implements)
+   │  ├─ i18n.test.ts                 D
+   │  ├─ noHardcodedStrings.test.ts   D
+   │  ├─ tr/
+   │  │  ├─ index.ts                  Phase 0, frozen (merges the 11 namespaces)
+   │  │  ├─ common.ts, nav.ts, pwa.ts                      D
+   │  │  ├─ domain.ts                                      A
+   │  │  ├─ today.ts, workout.ts, program.ts, exercises.ts B
+   │  │  └─ progress.ts, history.ts, settings.ts           C
+   │  └─ en/                          same file names and same owners as tr/ (index.ts: Phase 0, frozen)
    ├─ data/
    │  ├─ types.ts                     A (contract, Phase 0 verbatim)
    │  ├─ repository.ts                A (contract, Phase 0 verbatim)
@@ -1012,16 +1268,17 @@ Dismissal lasts for the in-memory session only.
 ### Phase 0: Bootstrap (lead or orchestrator, sequential, about 15 minutes, BEFORE spawning A–D)
 1. Scaffold Vite react-ts in the project root and install the exact dependency set in §1.1. Write `package.json` scripts, `tsconfig*.json` and `.gitignore`.
 2. Write `src/data/types.ts` and `src/data/repository.ts` **verbatim from §2.1 and §3.1**.
-3. Create **stub files with the exact exported signatures** for every cross-package import, so every package compiles from the first minute:
-   - **A stubs:** `src/data/index.ts` (the real re-export list from §3.2), `createRepository.ts`, `RepositoryContext.tsx`, `hooks.ts`, `storagePersistence.ts`, and `src/domain/{calc,sessionOps,programOps,dates,format,ids}.ts`. Function bodies `throw new Error('TODO')`, except that the constants `DAY_LABELS` and `MUSCLE_GROUP_LABELS` are filled in.
+3. Create the **i18n contract** from §2.4: `src/i18n/{locale,messages,types,translate,I18nProvider,index}.ts(x)` verbatim and working (they are small), `repoErrorText.ts` as a stub, `tr/index.ts` and `en/index.ts` listing all 11 namespaces, and one stub pair per namespace (`tr/<ns>.ts`, `en/<ns>.ts`). `common` and `domain` are populated with the seed keys of §2.4.4 in both languages; the other nine stubs are empty (`{}`). Add `language: 'tr'` to `DEFAULT_SETTINGS` (already in §2.1).
+4. Create **stub files with the exact exported signatures** for every cross-package import, so every package compiles from the first minute:
+   - **A stubs:** `src/data/index.ts` (the real re-export list from §3.2), `createRepository.ts`, `RepositoryContext.tsx`, `hooks.ts`, `storagePersistence.ts`, and `src/domain/{calc,sessionOps,programOps,dates,format,ids}.ts`. Function bodies `throw new Error('TODO')`, except `dayLabel`, `muscleGroupLabel`, `dayTitle` and `sessionTitle`, which are one-line wrappers over `translate()` and are implemented in Phase 0. Every stub that formats text already has the final `locale` parameter.
    - **D stubs:** each `src/components/ui/*` file with a minimal working render (for example, `BottomSheet` renders children when open), `toast.ts` (console.log), and `src/styles/global.css` (empty).
    - **B/C stubs:** each screen file in §4.1 exporting `XScreen` that renders `<h1>XScreen</h1>`.
    - **D:** a minimal `main.tsx`, `App.tsx` and `routes.tsx` wiring the routes.
-4. `npm run typecheck` must pass. Commit "Phase 0 bootstrap".
-5. From here on, **file ownership is as listed in §5**. Owners overwrite their stubs.
+5. `npm run typecheck` must pass (this also proves every `en/<ns>.ts` matches its `tr/<ns>.ts`). Commit "Phase 0 bootstrap".
+6. From here on, **file ownership is as listed in §5**. Owners overwrite their stubs.
 
 ### Package A: Data layer, domain logic, seed, tests
-- **Owns:** `src/data/**`, `src/domain/**`, `src/test/**`, `vitest.config.ts`.
+- **Owns:** `src/data/**`, `src/domain/**`, `src/test/**`, `vitest.config.ts`, `src/i18n/tr/domain.ts`, `src/i18n/en/domain.ts`.
 - **Provides:** everything in §2–§3.
 - **Consumes:** nothing.
 - **Delivery order (do this order, so B and C unblock early):**
@@ -1039,25 +1296,28 @@ Dismissal lasts for the in-memory session only.
   - Lateral Raise logged on mon and fri appears in one `getExerciseHistory('lateral-raise')`.
   - `exportAll → wipeAll → importAll` round-trips deep-equal data, ignoring `updatedAt` on settings.
   - A malformed import throws `INVALID_BACKUP` and leaves the data untouched.
+  - Every text-producing function takes `locale` and matches §3.3 in both languages. `domain.*` has identical key sets in tr and en (enforced by types).
+  - `Settings.language` defaults to `'tr'`, round-trips through `updateSettings`, export/import, and survives `wipeAll()`. A backup without `language` imports as `'tr'`. Sessions started from a free workout or an untitled day have `title === null`. The seed's thu/sun titles are `''`.
 
 ### Package B: Workout logging and program editing
-- **Owns:** `src/features/workout/**`, `src/features/program/**`, `src/features/exercises/**`.
+- **Owns:** `src/features/workout/**`, `src/features/program/**`, `src/features/exercises/**`, `src/i18n/{tr,en}/{today,workout,program,exercises}.ts`.
 - **Consumes:** `src/data` (`useRepository`, `useRepoQuery`, types), `src/domain/*` functions, `src/components/ui/*`, and the global CSS classes.
 - **Provides:** `TodayScreen`, `WorkoutScreen`, `ProgramScreen` and `ProgramDayScreen` (named exports at the §4.1 paths), and `ExercisePicker`.
 - **Acceptance** (at 375×812, with `VITE_REPO=memory` or dexie):
   - Today defaults to the current weekday. Rest days show the rest message, and another day can still be started.
   - Starting Monday shows 7 cards with the correct targets. Logging a set takes **≤ 2 taps** when last-time placeholders exist (tap ✓).
   - Decimal comma input "82,5" stores 82.5.
-  - Progression badge: if last time every Lateral Raise set was ≥ 10 reps across 3 sets at 10 kg, the badge reads "↑ Ağırlığı artır: 12,5 kg dene".
+  - Progression badge: if last time every Lateral Raise set was ≥ 10 reps across 3 sets at 10 kg, the badge reads "↑ Ağırlığı artır: 12,5 kg dene" (en "↑ Increase weight: try 12.5 kg").
   - Swap, add and remove exercise in a session do not change `getProgramDay`.
   - A reload mid-workout restores every typed and done set. Today then shows "Devam eden antrenman".
   - Finish removes undone sets, navigates to `/history/:id`, and toasts new PRs.
-  - Program editor: add, remove, reorder (↑/↓), and edit sets, reps and intensity all persist across reload. Invalid ranges show the Turkish validation message and are not saved.
+  - Program editor: add, remove, reorder (↑/↓), and edit sets, reps and intensity all persist across reload. Invalid ranges show the localized (tr/en) validation message and are not saved.
   - Every tappable element is ≥ 44×44 px, and there is no horizontal scroll at 375 px.
   - Unit tests for `workoutHelpers.ts` pass.
+  - No hardcoded UI strings: every text is a `today.*` / `workout.*` / `program.*` / `exercises.*` (or `common.*`) key. Switching the language in Settings updates these screens immediately. Exercise names and day titles never change. Typing `82,5` or `82.5` both store 82.5 and display with the locale's separator.
 
 ### Package C: Progress, history, settings
-- **Owns:** `src/features/progress/**`, `src/features/history/**`, `src/features/settings/**`.
+- **Owns:** `src/features/progress/**`, `src/features/history/**`, `src/features/settings/**`, `src/i18n/{tr,en}/{progress,history,settings}.ts`.
 - **Consumes:** `src/data`, `src/domain/*`, `src/components/ui/*`, global CSS.
 - **Provides:** `ProgressScreen`, `ExerciseProgressScreen`, `HistoryScreen`, `SessionDetailScreen`, `SettingsScreen`.
 - **Acceptance:**
@@ -1065,25 +1325,27 @@ Dismissal lasts for the in-memory session only.
   - Tapping near a point shows its tooltip.
   - PR card values match `computeRecords`.
   - History is grouped by month and paginates. Session detail shows "Atlandı" for empty entries. Delete removes the session from history and from the progress charts.
-  - Export produces a valid `BackupFile` named `antrenman-yedek-YYYY-MM-DD.json`. It uses the share sheet on iOS and a download on desktop.
+  - Export produces a valid `BackupFile` named `overload-backup-YYYY-MM-DD.json`. It uses the share sheet on iOS and a download on desktop.
   - Import shows the counts confirmation, and an invalid file gives an error toast with no data change.
   - The storage status section shows persisted/usage, and the request button re-reads status.
   - `chartScale.test.ts` passes.
+  - The Settings "Dil / Language" control switches the whole app immediately and persists across reload. Dates, weights, numbers and durations on every C screen follow the language (tr `82,5` / `8.420` / `3 Ara`, en `82.5` / `8,420` / `Dec 3`). The wipe confirmation word follows the language.
 
 ### Package D: PWA shell, layout, theme, deploy
-- **Owns:** `index.html`, `vite.config.ts`, `pwa-assets.config.ts`, `README.md`, `.github/**`, `public/**`, `src/main.tsx`, `src/vite-env.d.ts`, `src/app/**`, `src/components/ui/**`, `src/styles/**`.
+- **Owns:** `index.html`, `vite.config.ts`, `pwa-assets.config.ts`, `README.md`, `.github/**`, `public/**`, `src/main.tsx`, `src/vite-env.d.ts`, `src/app/**`, `src/components/ui/**`, `src/styles/**`, `src/i18n/**` (core files, `{tr,en}/{common,nav,pwa}.ts`, the tests; NOT the namespace files owned by A, B and C).
 - **Consumes:** `createRepository`, `RepositoryProvider`, `useRepoQuery`, `requestPersistentStorage`, `getStorageStatus`, and the screen components (by the fixed paths and names).
 - **Provides:** the §4.2 UI primitives, the CSS contract, routing, the layout, and PWA/deploy.
 - **Acceptance:**
   - `npm run build` produces `dist/` with `manifest.webmanifest`, `sw.js` and all icons.
   - Lighthouse PWA "installable" checks pass when served via `npm run preview`.
-  - With `BASE_PATH=/antrenman-defteri/`, all assets, the manifest scope/start_url and the SW scope use that prefix. Verify with `vite preview --base`.
+  - With `BASE_PATH=/overload/`, all assets, the manifest scope/start_url and the SW scope use that prefix. Verify with `vite preview --base`.
   - Offline: after the first load, DevTools offline plus a reload still boots the app and data loads.
   - Safe areas are honored on an iPhone with a notch, and content is never under the status bar or home indicator.
   - The bottom nav hides while an input is focused.
   - The iOS install hint appears only in iOS Safari, not in standalone. It can be dismissed persistently.
   - The update prompt appears after deploying a new build and never auto-reloads.
   - The ErrorBoundary catches screen errors.
+  - `I18nProvider` sets `<html lang>` at runtime, switches without reload, and the boot splash and error screens use the stored language (no flash of Turkish for English users). The manifest keeps `lang: 'tr'`. The i18n tests of §7.1 pass.
   - The GitHub Actions workflow is valid. Optionally lint it with `actionlint`.
 
 ### Integration order
@@ -1091,7 +1353,7 @@ Dismissal lasts for the in-memory session only.
 2. **A1** lands first. B and C switch from "stub throws" to the real memory repo, and the app runs end-to-end in memory.
 3. **D** core (UI primitives, CSS, layout, routing) lands in parallel. B and C styling becomes final.
 4. **A2/A3** land: the Dexie default, plus backup and persistence. Nothing changes for B, C or D.
-5. B and C finish. D finishes PWA and deploy.
+5. B and C finish. D finishes PWA and deploy. Each namespace file has exactly one owner, so the dictionaries never conflict. A missing EN key in any package shows up as a typecheck error in that package's `en/<ns>.ts`.
 6. Lead integration pass: `npm run typecheck && npm test -- --run && npm run build`, then the E2E scenario in §7.2. Fix-ups go to the owning package's agent.
 
 ---
@@ -1118,15 +1380,15 @@ Dismissal lasts for the in-memory session only.
 - finalize drops undone sets and keeps empty entries.
 - `buildSessionFromDay` snapshots targets, and a null day gives an empty free session.
 
-`programOps.test.ts`: move at edges is a no-op; the validation messages are correct.
+`programOps.test.ts`: move at edges is a no-op; `validateProgramItem` returns the right `MessageRef` key and params for each failure, and every returned key renders in both languages.
 
 `format.test.ts`:
-- parseDecimal handles '82,5', '82.5', ' 80 ', '' and 'abc'.
-- formatKg(82.5) = '82,5'.
-- formatNumber(8420) = '8.420'.
+- parseDecimal handles '82,5', '82.5', ' 80 ', '' and 'abc' (same result whatever the UI language).
+- Per locale: formatKg(82.5,'tr') = '82,5' and formatKg(82.5,'en') = '82.5'; formatNumber(8420,'tr') = '8.420' and (8420,'en') = '8,420'; formatDate('2026-12-12','tr') = '12 Ara 2026' and 'en' = 'Dec 12, 2026'; formatDateShort → '12 Ara' / 'Dec 12'; formatMonthYear → 'Aralık 2026' / 'December 2026'; formatDuration(65,…) = '1 sa 5 dk' / '1 h 5 min' and (48,…) = '48 dk' / '48 min'; formatSets([{weightKg:82.5,reps:6}],…) = '82,5×6' / '82.5×6'; formatTime → '18:42' / '6:42 PM'.
+- muscleGroupLabel('shoulders', 'tr'|'en') = 'Omuz' / 'Shoulders'. dayTitle: non-empty title returned verbatim in both locales; `''` + rest → 'Dinlenme' / 'Rest day'; `''` + not rest → long weekday. sessionTitle: stored title verbatim; null + dayKey → long weekday; null + no dayKey → 'Serbest antrenman' / 'Free workout'.
 - normalizeForSearch('İncline ŞIK') = 'incline sik'.
 
-`dates.test.ts`: dayKeyForDate for all 7 days; todayLocal near midnight uses local time, not UTC.
+`dates.test.ts`: dayKeyForDate for all 7 days; todayLocal near midnight uses local time, not UTC. `dayLabel` returns the 14 labels for both locales.
 
 `queries.test.ts`:
 - Last performance excludes in-progress sessions, deleted sessions and `excludeSessionId`.
@@ -1134,12 +1396,21 @@ Dismissal lasts for the in-memory session only.
 - Sessions with only undone sets are skipped.
 - History is sorted ascending.
 
-Repository contract tests run against both memory and Dexie (§6 A). `backup.test.ts` covers the roundtrip and rejection cases: wrong app id, unknown version, dangling exerciseId, 6 program days.
+`src/i18n/i18n.test.ts` (D):
+- The `tr` and `en` dictionaries have identical key sets (also enforced by types), and every key starts with its file's namespace prefix.
+- For each key, the set of `{placeholders}` is identical in tr and en, plain strings stay plain and plural objects stay plural in both.
+- `translate()`: interpolation, an unknown placeholder is left as is, plural selection (`count` 1 vs 2 in en; tr always the same text), a missing key returns the key.
+- `readBootLocale()` falls back to 'tr' for missing or invalid values and when `localStorage` throws.
+- No value in either dictionary is empty (except where explicitly intended).
+
+`src/i18n/noHardcodedStrings.test.ts` (D): scans `src/app`, `src/components`, `src/features` (`.ts`/`.tsx`, not tests) with `fs` and fails on Turkish-only characters (`çğıöşüÇĞİÖŞÜ`) in code outside comments. It is a cheap guard for rule 7; Turkish text lives only in `src/i18n/tr/` and in `src/data/seed.ts`.
+
+Repository contract tests run against both memory and Dexie (§6 A). They also cover: `language` defaults to 'tr', persists through `updateSettings`, is rejected when invalid, is kept by `wipeAll()`; `startSession(null)` yields `title === null`. `backup.test.ts` covers the roundtrip and rejection cases: wrong app id, unknown version, dangling exerciseId, 6 program days, invalid `settings.language`; plus acceptance of a backup without `settings.language` (→ 'tr') and the legacy 'Serbest antrenman' title normalization. `seed.test.ts` also checks the thu/sun titles are `''` and that no seed string other than exercise names and the user's day titles is present.
 
 B: `workoutHelpers.test.ts`. C: `chartScale.test.ts`.
 
 ### 7.2 End-to-end manual/browser scenario (Chrome DevTools device mode 375×812 or the in-app browser; then a real iPhone)
-Run against `npm run build && npm run preview`, with `BASE_PATH=/antrenman-defteri/` to also test the base path.
+Run against `npm run build && npm run preview`, with `BASE_PATH=/overload/` to also test the base path. Steps 1–15 run in the default Turkish UI (the quoted strings are the TR values); step 16 covers the language switch.
 1. Fresh profile. The app opens at `#/today` with today's weekday chip selected. Select **Pzt** and verify the 7 Monday exercises and their targets.
 2. "Antrenmanı Başlat". On Plate Loaded Chest Press, type `80` (or `80` with a decimal comma like `82,5`) and `6`, tap ✓. Verify the next set is prefilled with 80. Log 2 sets. On Lateral Raise, log 3 sets of 10 kg × 10.
 3. Swap Chest Fly Machine for another exercise via ⋯. Add "Cable Crunch" via "+ Egzersiz ekle". Add a note.
@@ -1160,6 +1431,12 @@ Run against `npm run build && npm run preview`, with `BASE_PATH=/antrenman-defte
     - Export via the share sheet → "Dosyalara Kaydet" works.
     - Airplane mode launch works.
 15. **Android Chrome:** the "Yükle" prompt works, and steps 2–6 behave the same.
+16. **Language switch.** Ayarlar → "Dil / Language" → "English".
+    - Without a reload: the tab bar reads Today / Program / Progress / History / Settings, `<html lang>` is `en`, the Settings headings are English, and the weight increment options read 1 / 1.25 / 2.5 / 5 kg.
+    - Today: weekday chips Mon…Sun and the button "Start Workout". Program day titles stay Turkish ("Göğüs / Omuz / Triceps"); Thursday and Sunday read "Rest day".
+    - Progress: exercise names are unchanged ("Lateral Raise"), muscle groups are English ("Shoulders"), dates read "Dec 12, 2026" and weights "82.5 kg". Start a workout and type `82,5` in one set and `82.5` in another: both store 82.5 and display "82.5".
+    - Reload: the splash reads "Loading…", the app stays in English, `<html lang="en">`.
+    - Export, wipe (the confirmation word is "DELETE"; the language stays English), import: the language is still English. Switch back to "Türkçe": everything is Turkish again at once, and `<html lang="tr">`.
 
 ---
 
@@ -1171,6 +1448,7 @@ Run against `npm run build && npm run preview`, with `BASE_PATH=/antrenman-defte
 - **Origin lock-in.** Changing the host, repo name or domain means an empty database, so data has to be moved with export/import. Decide the final URL before real use.
 - **Wake Lock in iOS standalone PWAs** was unreliable before iOS 18.4. It is feature-detected and optional.
 - **Parallel-agent drift.** Contracts are frozen, stubs exist from Phase 0, and ownership is strict. Any needed contract change goes through the lead.
+- **Translation drift and hardcoded strings.** Two languages double the text surface. Mitigations: one dictionary file per namespace per language with a single owner, EN typed against TR (a missing key fails typecheck), placeholder-parity and no-hardcoded-string tests, and a shared glossary (§4.6). Wording quality of the EN strings is not machine-checkable; the lead reviews them once.
 
 **Open questions for the user**
 1. GitHub username and repo name, which determine the final URL and `BASE_PATH`. Or do you prefer Cloudflare Pages (its own origin, root path)?
@@ -1179,10 +1457,12 @@ Run against `npm run build && npm run preview`, with `BASE_PATH=/antrenman-defte
 4. Should past sessions allow editing the date (for logging a forgotten workout)? This is not in v1.
 5. Should the Leg Press (üstten) and Cable Crunch rows get an intensity note? The seed leaves them blank.
 6. v2 candidates: bodyweight tracking, mobility routine, rest timer, per-exercise increment, Supabase sync, light theme.
+7. English dates use the US order ("Dec 12, 2026") from `en-US`. Would the user prefer day-first English dates ("12 Dec 2026", `en-GB`) to match Turkish? It is one line in `LOCALE_TAGS`.
 
 ### Critical Files for Implementation
 - src/data/types.ts
 - src/data/repository.ts
+- src/i18n/translate.ts (with src/i18n/tr/index.ts)
 - src/domain/calc.ts (with src/domain/sessionOps.ts)
 - src/features/workout/WorkoutScreen.tsx
 - vite.config.ts (base path, PWA manifest, service worker)
