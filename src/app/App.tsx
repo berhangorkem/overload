@@ -1,14 +1,13 @@
 import { HashRouter } from 'react-router-dom';
-import { ToastHost } from '../components/ui/ToastHost';
 import { AppRoutes } from './routes';
+import { ErrorBoundary } from './ErrorBoundary';
 
 export function App(): React.JSX.Element {
   return (
-    <HashRouter>
-      <main>
+    <ErrorBoundary>
+      <HashRouter>
         <AppRoutes />
-      </main>
-      <ToastHost />
-    </HashRouter>
+      </HashRouter>
+    </ErrorBoundary>
   );
 }
