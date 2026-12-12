@@ -3,3 +3,7 @@
 .hidden { display: none; }
 .version { text-align: center; padding: var(--space-4) 0; }
 .dangerCard { border-color: var(--danger); }
+
+.skeleton { min-height: 48px; border-radius: var(--radius-sm); background: var(--surface-2); opacity: 0.6; }
+.section { min-width: 0; }
+.section > * { max-width: 100%; }

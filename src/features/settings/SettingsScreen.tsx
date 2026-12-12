@@ -179,6 +179,7 @@ export function SettingsScreen(): React.JSX.Element {
 
         <section className={`card ${styles.section}`}>
           <h2 className={styles.sectionTitle}>{t('settings.storage.title')}</h2>
+          {!storage && <div className={styles.skeleton} aria-hidden="true" />}
           {storage?.supported && (
             <div>
               {t('settings.storage.persistent', {
@@ -211,7 +212,7 @@ export function SettingsScreen(): React.JSX.Element {
             onChange={(v) => void repo.updateSettings({ weightIncrementKg: Number(v) })}
             options={INCREMENTS.map((v) => ({
               value: String(v),
-              label: t('settings.workout.kgOption', { value: formatKg(v, locale) }),
+              label: formatKg(v, locale),
             }))}
           />
           <div>{t('settings.rest.label')}</div>
