@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionEntry, SetLog } from '../../data/types';
 import {
+  adjustRestEnd,
   elapsedMinutes,
+  entryState,
+  firstOpenEntryId,
+  formatClock,
+  isRestRestorable,
+  lastBefore,
+  neighbourAfterRemoval,
+  restSecondsLeft,
   formatTarget,
   hasUndoneSetsWithValues,
   nextPrefillSetId,
@@ -37,10 +45,10 @@ describe('placeholderFor', () => {
 describe('formatTarget', () => {
   it('formats range and intensity', () => {
     expect(formatTarget({ targetSets: 2, repMin: 5, repMax: 6, intensity: 'RIR 1' })).toBe(
-      '2 × 5–6 · RIR 1',
+      '2 × 5–6',
     );
   });
-  it('collapses equal reps and omits empty intensity', () => {
+  it('collapses equal reps', () => {
     expect(formatTarget({ targetSets: 3, repMin: 10, repMax: 10, intensity: '' })).toBe('3 × 10');
   });
 });
@@ -76,5 +84,82 @@ describe('stepValue / elapsedMinutes', () => {
     const start = '2026-12-12T10:00:00.000Z';
     expect(elapsedMinutes(start, Date.parse('2026-12-12T10:05:59.000Z'))).toBe(5);
     expect(elapsedMinutes(start, Date.parse('2026-12-12T09:00:00.000Z'))).toBe(0);
+  });
+});
+
+describe('-0 normalisation', () => {
+  it('never yields -0', () => {
+    expect(Object.is(stepValue(0, 1, -1, 0), 0)).toBe(true);
+    expect(Object.is(stepValue(-0, 0, 1, 0), 0)).toBe(true);
+  });
+});
+
+describe('entry state / navigation', () => {
+  const e = (id: string, dones: boolean[]) =>
+    ({ id, sets: dones.map((d, i) => set(`${id}${i}`, 1, 1, d)) }) as SessionEntry;
+  it('entryState', () => {
+    expect(entryState(e('a', [false, false]))).toBe('untouched');
+    expect(entryState(e('a', [true, false]))).toBe('partial');
+    expect(entryState(e('a', [true, true]))).toBe('done');
+  });
+  it('firstOpenEntryId', () => {
+    expect(firstOpenEntryId([e('a', [true]), e('b', [false])])).toBe('b');
+    expect(firstOpenEntryId([e('a', [true])])).toBe('a');
+    expect(firstOpenEntryId([])).toBeNull();
+  });
+  it('neighbourAfterRemoval', () => {
+    const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(neighbourAfterRemoval(list, 'b')).toBe('c');
+    expect(neighbourAfterRemoval(list, 'c')).toBe('b');
+    expect(neighbourAfterRemoval([{ id: 'a' }], 'a')).toBeNull();
+  });
+});
+
+describe('lastBefore', () => {
+  const pt = (sessionId: string, date: string, startedAt: string) =>
+    ({ sessionId, date, startedAt, sets: [{ weightKg: 10, reps: 5 }], note: '' }) as never;
+  const hist = [
+    pt('s1', '2026-12-01', '2026-12-01T10:00:00Z'),
+    pt('s2', '2026-12-05', '2026-12-05T10:00:00Z'),
+    pt('s3', '2026-12-09', '2026-12-09T10:00:00Z'),
+  ];
+  it('only earlier sessions, newest of them', () => {
+    expect(
+      lastBefore(hist, { sessionId: 's2', date: '2026-12-05', startedAt: '2026-12-05T10:00:00Z' })
+        ?.sessionId,
+    ).toBe('s1');
+    expect(
+      lastBefore(hist, { sessionId: 'x', date: '2026-12-31', startedAt: '2026-12-31T10:00:00Z' })
+        ?.sessionId,
+    ).toBe('s3');
+    expect(
+      lastBefore(hist, { sessionId: 's1', date: '2026-12-01', startedAt: '2026-12-01T10:00:00Z' }),
+    ).toBeUndefined();
+  });
+});
+
+describe('rest timer math', () => {
+  it('seconds left rounds up and floors at 0', () => {
+    expect(restSecondsLeft(10_000, 0)).toBe(10);
+    expect(restSecondsLeft(10_000, 500)).toBe(10);
+    expect(restSecondsLeft(10_000, 9_001)).toBe(1);
+    expect(restSecondsLeft(10_000, 20_000)).toBe(0);
+  });
+  it('formatClock', () => {
+    expect(formatClock(125)).toBe('2:05');
+    expect(formatClock(0)).toBe('0:00');
+    expect(formatClock(-3)).toBe('0:00');
+  });
+  it('adjustRestEnd', () => {
+    expect(adjustRestEnd(100_000, 15, 0)).toBe(115_000);
+    expect(adjustRestEnd(100_000, -15, 0)).toBe(85_000);
+    expect(adjustRestEnd(10_000, -15, 9_000)).toBe(9_000);
+    expect(adjustRestEnd(1_000, 15, 5_000)).toBe(20_000);
+  });
+  it('isRestRestorable', () => {
+    expect(isRestRestorable(10_000, 5_000)).toBe(true);
+    expect(isRestRestorable(10_000, 12_000)).toBe(true);
+    expect(isRestRestorable(10_000, 20_000)).toBe(false);
+    expect(isRestRestorable(NaN, 0)).toBe(false);
   });
 });

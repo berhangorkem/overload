@@ -19,9 +19,11 @@ export const program: Messages<typeof tr> = {
   'program.editor.reps': 'Rep range',
   'program.editor.repMin': 'Min',
   'program.editor.repMax': 'Max',
-  'program.editor.intensity': 'Intensity',
-  'program.editor.clearIntensity': 'Clear intensity',
   'program.editor.note': 'Note',
   'program.editor.remove': 'Remove from program',
   'program.editor.removeTitle': 'Remove this exercise from the program?',
+  'program.editor.alternatives': 'Alternatives',
+  'program.editor.addAlternative': '+ Add alternative',
+  'program.editor.removeAlternative': 'Remove alternative: {name}',
+  'program.editor.noAlternatives': 'No alternatives.',
 };

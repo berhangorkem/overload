@@ -7,6 +7,7 @@ import { useRepoQuery, useRepository } from '../../data';
 import type {
   Exercise,
   LastPerformance,
+  MuscleGroup,
   PersonalRecord,
   SetLog,
   WorkoutSession,
@@ -27,7 +28,18 @@ import { repoErrorText, useT } from '../../i18n';
 import { ExercisePicker } from '../exercises/ExercisePicker';
 import { ExerciseEntryCard } from './ExerciseEntryCard';
 import { FinishSheet } from './FinishSheet';
-import { elapsedMinutes, nextPrefillSetId, weightForNewSet } from './workoutHelpers';
+import { OrderSheet } from './OrderSheet';
+import { RestBar } from './RestBar';
+import { useRestTimer } from './useRestTimer';
+import {
+  elapsedMinutes,
+  firstOpenEntryId,
+  lastBefore,
+  neighbourAfterRemoval,
+  nextPrefillSetId,
+  weightForNewSet,
+} from './workoutHelpers';
+import styles from './workout.module.css';
 
 export function WorkoutScreen(): React.JSX.Element {
   const { sessionId = '' } = useParams();
@@ -88,21 +100,33 @@ export function WorkoutScreen(): React.JSX.Element {
   // ---- queries ----
   const entryIds = session ? [...new Set(session.entries.map((e) => e.exerciseId))] : [];
   const idsKey = entryIds.join(',');
+  const refDate = session?.date ?? '';
+  const refStarted = session?.startedAt ?? '';
+  const isCompleted = session?.status === 'completed';
   const { data: lasts } = useRepoQuery(
-    (r) =>
-      entryIds.length
-        ? r.getLastPerformances(entryIds, { excludeSessionId: sessionId })
-        : Promise.resolve<Record<string, LastPerformance | undefined>>({}),
+    async (r) => {
+      const out: Record<string, LastPerformance | undefined> = {};
+      if (!entryIds.length) return out;
+      if (!isCompleted) return r.getLastPerformances(entryIds, { excludeSessionId: sessionId });
+      // editing a completed session: only sessions that happened before it
+      for (const id of entryIds) {
+        const history = await r.getExerciseHistory(id);
+        out[id] = lastBefore(history, { sessionId, date: refDate, startedAt: refStarted });
+      }
+      return out;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [idsKey, sessionId],
+    [idsKey, sessionId, isCompleted, refDate, refStarted],
   );
   const { data: settings } = useRepoQuery((r) => r.getSettings(), []);
   const { data: exercises } = useRepoQuery((r) => r.listExercises(), []);
-  const nameOf = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const e of exercises ?? []) m.set(e.id, e.name);
+  const exById = useMemo(() => {
+    const m = new Map<string, Exercise>();
+    for (const e of exercises ?? []) m.set(e.id, e);
     return m;
   }, [exercises]);
+  const nameOf = (id: string): string => exById.get(id)?.name ?? id;
+  const groupOf = (id: string): MuscleGroup => exById.get(id)?.muscleGroup ?? 'other';
 
   // ---- clock ----
   const [now, setNow] = useState(() => Date.now());
@@ -138,6 +162,14 @@ export function WorkoutScreen(): React.JSX.Element {
 
   // ---- ui state ----
   const [addOpen, setAddOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const rest = useRestTimer(sessionId, settings?.restSeconds ?? 120);
+
+  useEffect(() => {
+    if (session && currentId === null) setCurrentId(firstOpenEntryId(session.entries));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session === null]);
   const [finishOpen, setFinishOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -174,6 +206,7 @@ export function WorkoutScreen(): React.JSX.Element {
   const onSetUpdate = (entryId: string, setId: string, patch: Partial<SetLog>): void => {
     apply((s) => {
       let next = updateSet(s, entryId, setId, patch);
+      if (patch.done === true) rest.start();
       if (patch.done === true && patch.weightKg !== undefined && patch.weightKg !== null) {
         const entry = next.entries.find((e) => e.id === entryId);
         const target = entry ? nextPrefillSetId(entry.sets, setId) : null;
@@ -202,7 +235,7 @@ export function WorkoutScreen(): React.JSX.Element {
         records.push(...findNewRecords(previous, history[idx]));
       }
       if (records.length > 0) {
-        const names = [...new Set(records.map((r) => nameOf.get(r.exerciseId) ?? r.exerciseId))];
+        const names = [...new Set(records.map((r) => nameOf(r.exerciseId)))];
         toast(t('workout.newRecord', { names: names.join(', ') }), { kind: 'success' });
       }
       navigate(`/history/${done.id}`, { replace: true });
@@ -219,8 +252,18 @@ export function WorkoutScreen(): React.JSX.Element {
 
   const onAddExercise = (ex: Exercise): void => {
     setAddOpen(false);
-    apply((s) => addEntry(s, ex));
+    setOrderOpen(false);
+    const next = addEntry(sessionRef.current ?? session, ex);
+    const added = next.entries[next.entries.length - 1];
+    apply(() => next);
+    if (added) setCurrentId(added.id);
   };
+
+  const entries = session.entries;
+  const found = entries.findIndex((e) => e.id === currentId);
+  const idx = found >= 0 ? found : 0;
+  const entry = entries[idx];
+  const isLast = idx === entries.length - 1;
 
   return (
     <div>
@@ -235,27 +278,38 @@ export function WorkoutScreen(): React.JSX.Element {
         }
       />
       <div className="screen stack">
-        {session.entries.length === 0 && <div className="muted">{t('workout.empty')}</div>}
-        {session.entries.map((entry, i) => {
+        {entries.length === 0 && <div className="muted">{t('workout.empty')}</div>}
+        {entries.length > 0 && (
+          <div className={styles.progressRow}>
+            <div className={styles.progressText} aria-live="polite">
+              {t('workout.progress', { current: idx + 1, total: entries.length })}
+            </div>
+            <button type="button" className="btn btn-secondary" onClick={() => setOrderOpen(true)}>
+              {t('workout.order')}
+            </button>
+          </div>
+        )}
+        {entry && (() => {
           const last = lasts?.[entry.exerciseId];
           const hint = last
             ? progressionHint(last.sets, entry.targetSets, entry.repMax, increment)
             : null;
+          const alternatives = (exById.get(entry.exerciseId)?.alternativeIds ?? [])
+            .map((id) => exById.get(id))
+            .filter((e): e is Exercise => !!e && e.id !== entry.exerciseId);
           return (
             <ExerciseEntryCard
               key={entry.id}
               entry={entry}
-              name={nameOf.get(entry.exerciseId) ?? entry.exerciseId}
-              originalName={
-                entry.originalExerciseId
-                  ? (nameOf.get(entry.originalExerciseId) ?? entry.originalExerciseId)
-                  : null
-              }
+              name={nameOf(entry.exerciseId)}
+              group={groupOf(entry.exerciseId)}
+              alternatives={alternatives}
+              originalName={entry.originalExerciseId ? nameOf(entry.originalExerciseId) : null}
               last={last}
               hint={hint}
               weightStep={increment}
-              canMoveUp={i > 0}
-              canMoveDown={i < session.entries.length - 1}
+              canMoveUp={idx > 0}
+              canMoveDown={!isLast}
               onUpdateSet={(setId, patch) => onSetUpdate(entry.id, setId, patch)}
               onAddSet={() =>
                 apply((s) => {
@@ -267,15 +321,57 @@ export function WorkoutScreen(): React.JSX.Element {
               onSwap={(ex) => apply((s) => swapEntryExercise(s, entry.id, ex.id))}
               onNote={(note) => apply((s) => setEntryNote(s, entry.id, note))}
               onMove={(dir) => apply((s) => moveEntry(s, entry.id, dir))}
-              onRemove={() => apply((s) => removeEntry(s, entry.id))}
+              onRemove={() => {
+                setCurrentId(neighbourAfterRemoval(entries, entry.id));
+                apply((s) => removeEntry(s, entry.id));
+              }}
             />
           );
-        })}
-        <button type="button" className="btn btn-secondary btn-block" onClick={() => setAddOpen(true)}>
+        })()}
+        <div className={styles.navRow}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-lg"
+            disabled={idx <= 0}
+            onClick={() => setCurrentId(entries[idx - 1]?.id ?? null)}
+          >
+            ‹ {t('workout.prev')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            onClick={() => (isLast || entries.length === 0 ? onHeaderButton() : setCurrentId(entries[idx + 1].id))}
+          >
+            {isLast || entries.length === 0
+              ? completed
+                ? t('common.save')
+                : t('workout.finish')
+              : `${t('workout.next')} ›`}
+          </button>
+        </div>
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => setAddOpen(true)}>
           {t('workout.addExercise')}
         </button>
+        <RestBar timer={rest} />
       </div>
 
+      <OrderSheet
+        open={orderOpen}
+        entries={entries}
+        currentId={entry?.id ?? null}
+        nameOf={nameOf}
+        groupOf={groupOf}
+        onJump={(id) => {
+          setCurrentId(id);
+          setOrderOpen(false);
+        }}
+        onMove={(id, dir) => apply((s) => moveEntry(s, id, dir))}
+        onAdd={() => {
+          setOrderOpen(false);
+          setAddOpen(true);
+        }}
+        onClose={() => setOrderOpen(false)}
+      />
       <ExercisePicker
         open={addOpen}
         title={t('workout.pick.addTitle')}

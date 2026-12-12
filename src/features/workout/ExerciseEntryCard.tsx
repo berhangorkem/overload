@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
-import type { Exercise, LastPerformance, ProgressionHint, SessionEntry, SetLog } from '../../data';
+import type { Exercise, LastPerformance, MuscleGroup, ProgressionHint, SessionEntry, SetLog } from '../../data';
 import { formatDateShort, formatKg, formatSets } from '../../domain/format';
 import { useT } from '../../i18n';
+import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
+import { useFlushOnHide } from './useFlushOnHide';
 import { SetRow } from './SetRow';
 import { formatTarget, placeholderFor } from './workoutHelpers';
 import styles from './workout.module.css';
@@ -12,6 +14,8 @@ import styles from './workout.module.css';
 export function ExerciseEntryCard(p: {
   entry: SessionEntry;
   name: string;
+  group: MuscleGroup;
+  alternatives: Exercise[];
   originalName: string | null;
   last: LastPerformance | undefined;
   hint: ProgressionHint | null;
@@ -31,16 +35,28 @@ export function ExerciseEntryCard(p: {
   const [menuOpen, setMenuOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [confirmSwap, setConfirmSwap] = useState(false);
+  const [altOpen, setAltOpen] = useState(false);
+  const [pendingSwap, setPendingSwap] = useState<Exercise | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [deleteSetId, setDeleteSetId] = useState<string | null>(null);
 
   const hasDone = entry.sets.some((s) => s.done);
+  const chooseSwap = (ex: Exercise): void => {
+    setAltOpen(false);
+    setPickerOpen(false);
+    if (hasDone) setPendingSwap(ex);
+    else p.onSwap(ex);
+  };
 
   return (
     <section className={`card ${styles.card}`}>
       <div className={styles.cardHead}>
-        <div className={styles.name}>{p.name}</div>
+        <div className={styles.nameRow}>
+          <div style={{ paddingTop: 12 }}>
+            <ExerciseIcon group={p.group} />
+          </div>
+          <div className={styles.name}>{p.name}</div>
+        </div>
         <button
           type="button"
           className={`btn btn-icon btn-ghost ${styles.menuBtn}`}
@@ -101,11 +117,10 @@ export function ExerciseEntryCard(p: {
             className="btn btn-secondary btn-block"
             onClick={() => {
               setMenuOpen(false);
-              if (hasDone) setConfirmSwap(true);
-              else setPickerOpen(true);
+              setAltOpen(true);
             }}
           >
-            {t('workout.menu.swap')}
+            {t('workout.menu.alternative')}
           </button>
           <button
             type="button"
@@ -152,26 +167,45 @@ export function ExerciseEntryCard(p: {
         </div>
       </BottomSheet>
 
+      <BottomSheet open={altOpen} title={t('workout.menu.alternative')} onClose={() => setAltOpen(false)}>
+        <div className={styles.sheetList}>
+          {p.alternatives.length === 0 && <div className="muted">{t('workout.alt.none')}</div>}
+          {p.alternatives.map((ex) => (
+            <button key={ex.id} type="button" className={styles.pickRow} onClick={() => chooseSwap(ex)}>
+              <ExerciseIcon group={ex.muscleGroup} />
+              <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>{ex.name}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            onClick={() => {
+              setAltOpen(false);
+              setPickerOpen(true);
+            }}
+          >
+            {t('workout.alt.all')}
+          </button>
+        </div>
+      </BottomSheet>
       <ConfirmSheet
-        open={confirmSwap}
+        open={pendingSwap !== null}
         title={t('workout.swap.title')}
         message={t('workout.swap.message')}
         confirmLabel={t('workout.swap.confirm')}
         destructive
         onConfirm={() => {
-          setConfirmSwap(false);
-          setPickerOpen(true);
+          const ex = pendingSwap;
+          setPendingSwap(null);
+          if (ex) p.onSwap(ex);
         }}
-        onCancel={() => setConfirmSwap(false)}
+        onCancel={() => setPendingSwap(null)}
       />
       <ExercisePicker
         open={pickerOpen}
-        title={t('workout.menu.swap')}
+        title={t('workout.menu.alternative')}
         excludeIds={[entry.exerciseId]}
-        onPick={(ex) => {
-          setPickerOpen(false);
-          p.onSwap(ex);
-        }}
+        onPick={chooseSwap}
         onClose={() => setPickerOpen(false)}
       />
       <ConfirmSheet
@@ -220,6 +254,14 @@ function NoteSheet(p: {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChangeRef = useRef(p.onChange);
   onChangeRef.current = p.onChange;
+
+  useFlushOnHide(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+      onChangeRef.current(latest.current);
+    }
+  });
 
   useEffect(
     () => () => {

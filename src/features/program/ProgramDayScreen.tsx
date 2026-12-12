@@ -15,7 +15,9 @@ import {
   updateProgramItem,
 } from '../../domain/programOps';
 import { repoErrorText, useT } from '../../i18n';
+import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
+import { useFlushOnHide } from '../workout/useFlushOnHide';
 import { formatTarget } from '../workout/workoutHelpers';
 import styles from '../workout/workout.module.css';
 import { ProgramItemEditor } from './ProgramItemEditor';
@@ -39,11 +41,12 @@ export function ProgramDayScreen(): React.JSX.Element {
   const [confirmRest, setConfirmRest] = useState(false);
 
   const { data: exercises } = useRepoQuery((r) => r.listExercises(), []);
-  const nameOf = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const e of exercises ?? []) m.set(e.id, e.name);
+  const exById = useMemo(() => {
+    const m = new Map<string, Exercise>();
+    for (const e of exercises ?? []) m.set(e.id, e);
     return m;
   }, [exercises]);
+  const nameOf = { get: (id: string): string | undefined => exById.get(id)?.name };
 
   const persist = useCallback(
     (next: ProgramDay): void => {
@@ -88,6 +91,14 @@ export function ProgramDayScreen(): React.JSX.Element {
     },
     [],
   );
+
+  useFlushOnHide(() => {
+    if (titleTimer.current && dayRef.current) {
+      clearTimeout(titleTimer.current);
+      titleTimer.current = null;
+      persistRef.current(dayRef.current);
+    }
+  });
 
   /** Apply + save immediately. */
   const apply = (fn: (d: ProgramDay) => ProgramDay): void => {
@@ -187,7 +198,8 @@ export function ProgramDayScreen(): React.JSX.Element {
             {day.items.map((item, i) => (
               <div key={item.id} className="list-item" style={{ padding: 0 }}>
                 <button type="button" className={styles.rowBtn} onClick={() => setEditingId(item.id)}>
-                  <span className={styles.itemName}>
+                  <span className={styles.itemName} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <ExerciseIcon group={exById.get(item.exerciseId)?.muscleGroup ?? 'other'} />
                     {nameOf.get(item.exerciseId) ?? item.exerciseId}
                   </span>
                   <span className="muted small">{formatTarget(item)}</span>
@@ -234,6 +246,8 @@ export function ProgramDayScreen(): React.JSX.Element {
       <ProgramItemEditor
         open={editing !== null}
         item={editing}
+        exercise={editing ? exById.get(editing.exerciseId) : undefined}
+        exercises={exById}
         name={editing ? (nameOf.get(editing.exerciseId) ?? editing.exerciseId) : ''}
         onSave={onSaveItem}
         onRemove={(id) => {

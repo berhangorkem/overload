@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
-import type { ProgramItem } from '../../data';
+import type { Exercise, ProgramItem } from '../../data';
+import { useRepository } from '../../data';
+import { toast } from '../../components/ui/toast';
+import { ExerciseIcon } from '../exercises/ExerciseIcon';
+import { ExercisePicker } from '../exercises/ExercisePicker';
 import { validateProgramItem } from '../../domain/programOps';
-import { useT } from '../../i18n';
+import { repoErrorText, useT } from '../../i18n';
 import { NumberStepper } from '../workout/NumberStepper';
 import styles from '../workout/workout.module.css';
-
-// Intensity quick chips are user data (identical in both languages), not UI strings.
-const INTENSITY_CHIPS = ['RIR 1', 'RIR 1-2', 'RIR 1-Failure', 'Failure'] as const;
 
 export function ProgramItemEditor(p: {
   open: boolean;
   item: ProgramItem | null;
   name: string;
+  exercise: Exercise | undefined;
+  exercises: Map<string, Exercise>;
   onSave: (item: ProgramItem) => void;
   onRemove: (itemId: string) => void;
   onClose: () => void;
@@ -25,6 +28,8 @@ export function ProgramItemEditor(p: {
 function EditorBody(p: {
   item: ProgramItem;
   name: string;
+  exercise: Exercise | undefined;
+  exercises: Map<string, Exercise>;
   onSave: (item: ProgramItem) => void;
   onRemove: (itemId: string) => void;
   onClose: () => void;
@@ -32,6 +37,15 @@ function EditorBody(p: {
   const { t } = useT();
   const [draft, setDraft] = useState<ProgramItem>(p.item);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [pickAlt, setPickAlt] = useState(false);
+  const repo = useRepository();
+  const altIds = p.exercise?.alternativeIds ?? [];
+
+  const saveAlts = (ids: string[]): void => {
+    repo
+      .updateExercise(p.item.exerciseId, { alternativeIds: ids })
+      .catch((e) => toast(repoErrorText(t, e), { kind: 'error' }));
+  };
 
   const ref = validateProgramItem(draft);
   const patch = (x: Partial<ProgramItem>): void => setDraft((d) => ({ ...d, ...x }));
@@ -77,36 +91,6 @@ function EditorBody(p: {
           </div>
         </div>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{t('program.editor.intensity')}</span>
-          <input
-            className="input"
-            value={draft.intensity}
-            onChange={(e) => patch({ intensity: e.target.value })}
-          />
-        </label>
-        <div className={styles.chipRow}>
-          {INTENSITY_CHIPS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`chip ${draft.intensity === c ? 'chip-active' : ''}`}
-              style={{ minHeight: 44 }}
-              onClick={() => patch({ intensity: c })}
-            >
-              {c}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="chip"
-            style={{ minHeight: 44, minWidth: 44 }}
-            aria-label={t('program.editor.clearIntensity')}
-            onClick={() => patch({ intensity: '' })}
-          >
-            —
-          </button>
-        </div>
-        <label className={styles.field}>
           <span className={styles.fieldLabel}>{t('program.editor.note')}</span>
           <input
             className="input"
@@ -114,6 +98,33 @@ function EditorBody(p: {
             onChange={(e) => patch({ note: e.target.value })}
           />
         </label>
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>{t('program.editor.alternatives')}</span>
+          {altIds.length === 0 && <div className="muted small">{t('program.editor.noAlternatives')}</div>}
+          {altIds.map((id) => {
+            const ex = p.exercises.get(id);
+            const name = ex?.name ?? id;
+            return (
+              <div key={id} className={styles.orderRow}>
+                <div className={styles.orderMain} style={{ cursor: 'default' }}>
+                  <ExerciseIcon group={ex?.muscleGroup ?? 'other'} />
+                  <span className={styles.itemName}>{name}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-ghost"
+                  aria-label={t('program.editor.removeAlternative', { name })}
+                  onClick={() => saveAlts(altIds.filter((x) => x !== id))}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          <button type="button" className="btn btn-secondary btn-block" onClick={() => setPickAlt(true)}>
+            {t('program.editor.addAlternative')}
+          </button>
+        </div>
         {ref && <div className={styles.error}>{t(ref.key, ref.params)}</div>}
         <button
           type="button"
@@ -131,6 +142,16 @@ function EditorBody(p: {
           {t('program.editor.remove')}
         </button>
       </div>
+      <ExercisePicker
+        open={pickAlt}
+        title={t('program.editor.alternatives')}
+        excludeIds={[p.item.exerciseId, ...altIds]}
+        onPick={(ex) => {
+          setPickAlt(false);
+          saveAlts([...altIds, ex.id]);
+        }}
+        onClose={() => setPickAlt(false)}
+      />
       <ConfirmSheet
         open={confirmRemove}
         title={t('program.editor.removeTitle')}

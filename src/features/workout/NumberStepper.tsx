@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatKg, parseDecimal } from '../../domain/format';
 import { useT } from '../../i18n';
+import { useFlushOnHide } from './useFlushOnHide';
 import { stepValue } from './workoutHelpers';
 import styles from './workout.module.css';
 
@@ -40,10 +41,14 @@ export function NumberStepper(p: NumberStepperProps): React.JSX.Element {
       setDraft(fmt(p.value));
       return;
     }
-    const n = p.mode === 'int' ? Math.round(parsed) : Math.round(parsed * 100) / 100;
+    const n = (p.mode === 'int' ? Math.round(parsed) : Math.round(parsed * 100) / 100) + 0; // +0: no -0
     setDraft(fmt(n));
     if (n !== p.value) p.onCommit(n);
   };
+
+  useFlushOnHide(() => {
+    if (focused) commit();
+  });
 
   const bump = (dir: -1 | 1): void => {
     const base = parseDecimal(draft) ?? p.value ?? p.placeholder ?? 0;

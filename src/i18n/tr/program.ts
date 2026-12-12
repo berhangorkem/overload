@@ -18,9 +18,11 @@ export const program = {
   'program.editor.reps': 'Tekrar aralığı',
   'program.editor.repMin': 'Min',
   'program.editor.repMax': 'Maks',
-  'program.editor.intensity': 'Yoğunluk',
-  'program.editor.clearIntensity': 'Yoğunluğu temizle',
   'program.editor.note': 'Not',
   'program.editor.remove': 'Programdan kaldır',
   'program.editor.removeTitle': 'Egzersiz programdan kaldırılsın mı?',
+  'program.editor.alternatives': 'Alternatifler',
+  'program.editor.addAlternative': '+ Alternatif ekle',
+  'program.editor.removeAlternative': 'Alternatifi kaldır: {name}',
+  'program.editor.noAlternatives': 'Alternatif yok.',
 } as const satisfies Record<`program.${string}`, Message>;

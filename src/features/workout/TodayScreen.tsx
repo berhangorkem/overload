@@ -5,7 +5,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { toast } from '../../components/ui/toast';
 import { DAY_KEYS, useRepoQuery, useRepository } from '../../data';
-import type { DayKey, LastPerformance } from '../../data';
+import type { DayKey, Exercise, LastPerformance } from '../../data';
+import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { progressionHint } from '../../domain/calc';
 import { dayKeyForDate, dayLabel } from '../../domain/dates';
 import {
@@ -33,15 +34,17 @@ export function TodayScreen(): React.JSX.Element {
   const exercises = useRepoQuery((r) => r.listExercises(), []);
   const settings = useRepoQuery((r) => r.getSettings(), []);
 
-  const chipsRef = useRef<HTMLDivElement>(null);
-  const hasActive = Boolean(active.data);
-  const ready = active.data !== undefined || !active.loading;
+  const picked = useRef(false);
   useEffect(() => {
-    const box = chipsRef.current;
-    const chip = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!box || !chip) return;
-    box.scrollLeft = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
-  }, [selected, hasActive, ready]);
+    const onVis = (): void => {
+      if (document.visibilityState === 'visible' && !picked.current) {
+        setSelected(dayKeyForDate(new Date()));
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  const todayKey = dayKeyForDate(new Date());
 
   const day = program.data?.find((d) => d.id === selected);
   const items = useMemo(() => (day && !day.isRest ? day.items : []), [day]);
@@ -52,9 +55,9 @@ export function TodayScreen(): React.JSX.Element {
     [idsKey],
   );
 
-  const nameOf = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const e of exercises.data ?? []) m.set(e.id, e.name);
+  const exById = useMemo(() => {
+    const m = new Map<string, Exercise>();
+    for (const e of exercises.data ?? []) m.set(e.id, e);
     return m;
   }, [exercises.data]);
 
@@ -137,18 +140,27 @@ export function TodayScreen(): React.JSX.Element {
         subtitle={day ? dayTitle(day, locale) : undefined}
       />
       <div className="screen stack">
-        <div ref={chipsRef} className={styles.dayChips} role="group" aria-label={t('today.days.aria')}>
-          {DAY_KEYS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`chip ${styles.dayChip} ${k === selected ? 'chip-active' : ''}`}
-              aria-pressed={k === selected}
-              onClick={() => setSelected(k)}
-            >
-              {dayLabel(k, 'short', locale)}
-            </button>
-          ))}
+        <div className={styles.dayChips} role="group" aria-label={t('today.days.aria')}>
+          {DAY_KEYS.map((k) => {
+            const rest = program.data?.find((d) => d.id === k)?.isRest ?? false;
+            return (
+              <button
+                key={k}
+                type="button"
+                className={`chip ${styles.dayChip} ${k === selected ? 'chip-active' : ''} ${
+                  rest && k !== selected ? styles.dayRest : ''
+                } ${k === todayKey ? styles.dayToday : ''}`}
+                aria-pressed={k === selected}
+                aria-current={k === todayKey ? 'date' : undefined}
+                onClick={() => {
+                  picked.current = true;
+                  setSelected(k);
+                }}
+              >
+                {dayLabel(k, 'short', locale)}
+              </button>
+            );
+          })}
         </div>
 
         {day?.isRest ? (
@@ -165,8 +177,9 @@ export function TodayScreen(): React.JSX.Element {
               return (
                 <div key={item.id} className={styles.previewItem}>
                   <div className={styles.grow}>
-                    <div className={styles.itemName}>
-                      {nameOf.get(item.exerciseId) ?? item.exerciseId}
+                    <div className={styles.itemName} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <ExerciseIcon group={exById.get(item.exerciseId)?.muscleGroup ?? 'other'} />
+                      <span>{exById.get(item.exerciseId)?.name ?? ''}</span>
                     </div>
                     <div className="muted small">{formatTarget(item)}</div>
                     {last && last.sets.length > 0 && (

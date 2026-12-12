@@ -6,6 +6,7 @@ import type { Exercise, MuscleGroup } from '../../data';
 import { muscleGroupLabel, normalizeForSearch } from '../../domain/format';
 import { useT, repoErrorText } from '../../i18n';
 import styles from '../workout/workout.module.css';
+import { ExerciseIcon } from './ExerciseIcon';
 
 const GROUP_ORDER: readonly MuscleGroup[] = [
   'chest',
@@ -114,7 +115,8 @@ function PickerBody(p: {
           <div className={styles.group}>{muscleGroupLabel(group, locale)}</div>
           {items.map((e) => (
             <button key={e.id} type="button" className={styles.pickRow} onClick={() => p.onPick(e)}>
-              {e.name}
+              <ExerciseIcon group={e.muscleGroup} />
+              <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>{e.name}</span>
             </button>
           ))}
         </div>
