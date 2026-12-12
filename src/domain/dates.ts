@@ -2,15 +2,27 @@ import type { DayKey, LocalDate } from '../data/types';
 import type { Locale } from '../i18n/locale';
 import { translate } from '../i18n/translate';
 
-export function todayLocal(_now?: Date): LocalDate {
-  throw new Error('TODO');
+const JS_DAY_TO_KEY: readonly DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
 }
-export function dayKeyForDate(_d: Date): DayKey {
-  throw new Error('TODO');
+
+/** 'YYYY-MM-DD' in the device's local time zone. */
+export function todayLocal(now: Date = new Date()): LocalDate {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
-export function parseLocalDate(_s: LocalDate): Date {
-  throw new Error('TODO');
+
+export function dayKeyForDate(d: Date): DayKey {
+  return JS_DAY_TO_KEY[d.getDay()];
 }
+
+/** Local midnight of the given date. */
+export function parseLocalDate(s: LocalDate): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
 export function dayLabel(key: DayKey, form: 'short' | 'long', locale: Locale): string {
   return translate(locale, `domain.day.${key}.${form}`);
 }
