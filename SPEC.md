@@ -1466,3 +1466,40 @@ Run against `npm run build && npm run preview`, with `BASE_PATH=/overload/` to a
 - src/domain/calc.ts (with src/domain/sessionOps.ts)
 - src/features/workout/WorkoutScreen.tsx
 - vite.config.ts (base path, PWA manifest, service worker)
+
+---
+
+## 9. v1.1 changes (user feedback after first E2E) — overrides earlier sections where they conflict
+
+### 9.1 Contract changes (FIXED; package A applies them to `src/data/types.ts` first)
+- `Exercise.alternativeIds?: string[]` — ids of alternative exercises (per exercise, not per program item; missing = `[]`). `updateExercise` accepts it. Validation: ids must exist, no self-reference, no duplicates. Backup validation accepts/validates it.
+- `Settings.restSeconds: number` — default rest timer duration, default `120`, allowed 30–600 in steps of 15. `updateSettings` validates it (`INVALID_REST_SECONDS`, mapped by `repoErrorText`). Backups without it import as 120. `wipeAll` resets it to 120.
+- `ProgramItem.intensity` stays in the type but is **not shown or edited anywhere in v1.1** and is `''` in the seed.
+
+### 9.2 Seed changes (A)
+Shorter display names (ids stay the same):
+Plate Loaded Chest Press → **Chest Press**; Smith Machine Low Incline Press → **Incline Press**; Plate Loaded Wide Grip Row → **Wide Grip Row**; Shoulder Press Machine → **Shoulder Press**; Chest Fly Machine → **Chest Fly**; Cable Rear Delt Fly → **Rear Delt Fly**; Overhead Rope Extension → **Overhead Extension**. Others unchanged.
+Wednesday (Bacak / Karın) becomes, in order: Leg Press 2×6-8; Leg Extension 2×8-10; Lying Leg Curl 3×8-10; **Hip Adduction 2×10-12** (new, legs); **Hip Abduction 2×10-12** (new, legs); Cable Crunch 3×10. "Leg Press (üstten ayak yerleşimi)" is removed from the program (the exercise may remain in the library).
+All intensity values are `''`. No migration for existing installs is needed (app not deployed yet).
+
+### 9.3 Workout screen: one exercise at a time (B)
+- After "Antrenmanı Başlat", WorkoutScreen shows **one exercise at a time** in session order, with a progress indicator ("3 / 6"), Previous / Next buttons (Next on the last one → finish flow), and swipe is optional.
+- An **"Sıra" / "Order" sheet** lists all entries (done/partial/untouched state): tap to jump to any exercise; move up/down to reorder (`moveEntry`).
+- **Alternatives:** the entry menu has "Alternatif" / "Alternative": shows the exercise's `alternativeIds` first, then the full picker; choosing one calls `swapEntryExercise`. In the program item editor, the user can manage the exercise's alternatives (`updateExercise({alternativeIds})`).
+- **Rest timer:** marking a set done (✓) starts a rest countdown of `settings.restSeconds` in a compact sticky bar above the bottom area: remaining mm:ss, −15 s / +15 s, Skip. Timer is computed from an absolute end timestamp (persisted in localStorage per session) so it stays correct after screen lock / reload. At zero: `navigator.vibrate` where supported, a short WebAudio beep, and a visual state; it auto-hides after a few seconds. Starting a new set's ✓ restarts it.
+- **Exercise icons:** `src/features/exercises/ExerciseIcon.tsx` (B) renders a small inline-SVG icon per `MuscleGroup` (chest, shoulders, back, biceps, triceps, legs, abs, other), used in Today list, workout, program screens and the picker. No icon library.
+- Intensity (RIR/Failure) is not shown anywhere.
+
+### 9.4 Today day selector (B)
+- Seven equal-width day chips in a single row that fits 343px with no horizontal scroll; rest days muted; today marked (dot/underline); selected chip filled.
+- If the user hasn't picked a day manually, re-evaluate today's weekday on `visibilitychange` (review minor 2).
+
+### 9.5 Settings (C)
+- New "Dinlenme süresi" / "Rest time" control (stepper or segmented 60/90/120/180 + custom ±15s) bound to `restSeconds`.
+- Session detail / history must not show intensity.
+
+### 9.6 Review fixes assigned in v1.1
+- A: deep backup validation (M1): dates `YYYY-MM-DD` that parse, ISO datetimes that parse, unique string entry/set ids, boolean `done`, reps/weight ≥ 0, valid program items pointing to existing exercises, at most one live in_progress session, duplicate ids → `INVALID_BACKUP`, settings validated like `validateSettingsPatch`. `parseDecimal('-0')` → 0.
+- B: commit NumberStepper drafts and flush debounces on `visibilitychange`→hidden and `pagehide` (M3); when editing a completed session, last-time values only from sessions dated before it (minor 3); `-0` normalised (minor 4).
+- C: "last backup" shown in local date (minor 1).
+- D: ref-counted body scroll lock in BottomSheet (M2); register the service worker in `main.tsx` outside React via `virtual:pwa-register`, error/boot screens call `updateSW(true)` if an update waits else navigate to `#/today` and reload (M4); ErrorBoundary/BootError show `repoErrorText`/generic text, never raw `error.message` (minor 5).
