@@ -1,3 +1,161 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useRepoQuery, useRepository } from '../../data';
+import { doneSets, entryMetrics, sessionStats } from '../../domain/calc';
+import {
+  formatDate,
+  formatDuration,
+  formatKg,
+  formatNumber,
+  sessionTitle,
+} from '../../domain/format';
+import { repoErrorText, useT } from '../../i18n';
+import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { toast } from '../../components/ui/toast';
+import styles from './history.module.css';
+
 export function SessionDetailScreen(): React.JSX.Element {
-  return <h1>SessionDetailScreen</h1>;
+  const { t, locale } = useT();
+  const repo = useRepository();
+  const navigate = useNavigate();
+  const { sessionId = '' } = useParams();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { data, loading } = useRepoQuery(
+    async (r) => {
+      const [session, exercises] = await Promise.all([r.getSession(sessionId), r.listExercises()]);
+      return { session, names: new Map(exercises.map((e) => [e.id, e.name])) };
+    },
+    [sessionId],
+  );
+
+  const session = data?.session;
+
+  if (!session) {
+    if (loading || !data) return <PageHeader title="" backTo="/history" />;
+    return (
+      <>
+        <PageHeader title={t('common.notFound')} backTo="/history" />
+        <div className="screen">
+          <EmptyState
+            title={t('common.notFound')}
+            action={
+              <Link to="/history" className="btn btn-secondary">
+                {t('common.back')}
+              </Link>
+            }
+          />
+        </div>
+      </>
+    );
+  }
+
+  const names = data.names;
+  const nameOf = (id: string): string => names.get(id) ?? id;
+  const stats = sessionStats(session);
+
+  async function doDelete() {
+    setConfirmOpen(false);
+    try {
+      await repo.deleteSession(sessionId);
+      navigate('/history');
+    } catch (e) {
+      toast(repoErrorText(t, e), { kind: 'error' });
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={sessionTitle(session, locale)}
+        subtitle={formatDate(session.date, locale)}
+        backTo="/history"
+      />
+      <div className="screen stack">
+        <div className={styles.stats}>
+          {stats.durationMin !== null && (
+            <div className={styles.stat}>
+              <div className={styles.statValue}>{formatDuration(stats.durationMin, locale)}</div>
+              <div className="muted small">{t('history.stat.duration')}</div>
+            </div>
+          )}
+          <div className={styles.stat}>
+            <div className={styles.statValue}>{stats.setCount}</div>
+            <div className="muted small">{t('history.stat.sets')}</div>
+          </div>
+          <div className={styles.stat}>
+            <div className={styles.statValue}>{formatNumber(stats.volumeKg, locale)}</div>
+            <div className="muted small">{t('history.stat.volume')}</div>
+          </div>
+        </div>
+
+        {session.note && (
+          <div className="card">
+            <div className="muted small">{t('history.detail.note')}</div>
+            <div>{session.note}</div>
+          </div>
+        )}
+
+        {session.entries.map((entry) => {
+          const sets = doneSets(entry.sets);
+          const m = entryMetrics(entry);
+          return (
+            <section key={entry.id} className={`card ${styles.entry}`}>
+              <div className={styles.entryName}>
+                {nameOf(entry.exerciseId)}
+                {entry.source === 'swap' && entry.originalExerciseId && (
+                  <span className="muted small">
+                    {' '}
+                    {t('history.detail.swappedFrom', { name: nameOf(entry.originalExerciseId) })}
+                  </span>
+                )}
+              </div>
+              {sets.length === 0 ? (
+                <div className="muted">{t('history.detail.skipped')}</div>
+              ) : (
+                <>
+                  {sets.map((s, i) => (
+                    <div key={i} className={styles.setLine}>
+                      {t('history.detail.setLine', {
+                        n: i + 1,
+                        kg: formatKg(s.weightKg, locale),
+                        reps: s.reps,
+                      })}
+                    </div>
+                  ))}
+                  <div className="muted small">
+                    {t('history.detail.e1rm', { value: formatNumber(m.bestE1RM, locale, 0) })}
+                  </div>
+                </>
+              )}
+              {entry.note && <div className="muted small">{entry.note}</div>}
+            </section>
+          );
+        })}
+
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className="btn btn-secondary spacer"
+            onClick={() => navigate(`/workout/${session.id}`)}
+          >
+            {t('common.edit')}
+          </button>
+          <button type="button" className="btn btn-danger spacer" onClick={() => setConfirmOpen(true)}>
+            {t('common.delete')}
+          </button>
+        </div>
+      </div>
+      <ConfirmSheet
+        open={confirmOpen}
+        title={t('history.delete.title')}
+        message={t('history.delete.message')}
+        confirmLabel={t('common.delete')}
+        destructive
+        onConfirm={doDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </>
+  );
 }

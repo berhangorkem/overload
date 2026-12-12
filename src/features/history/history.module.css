@@ -1,0 +1,11 @@
+.monthHeader { font-size: 13px; font-weight: 600; text-transform: capitalize; color: var(--text-muted); margin: var(--space-3) 0 var(--space-1); }
+.rowLink { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; width: 100%; padding: var(--space-2) 0; }
+.rowTop { display: flex; justify-content: space-between; gap: var(--space-2); align-items: baseline; }
+.title { font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); text-align: center; }
+.statValue { font-size: 18px; font-weight: 700; }
+.entry { display: flex; flex-direction: column; gap: var(--space-1); }
+.entryName { font-weight: 600; }
+.setLine { font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: var(--space-2); }
