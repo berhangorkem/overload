@@ -8,7 +8,7 @@ import {
 import type { StorageStatus } from '../../data';
 import { migrateBackup } from '../../data/backup';
 import { todayLocal } from '../../domain/dates';
-import { formatDate, formatKg, formatNumber, normalizeForSearch } from '../../domain/format';
+import { formatDate, formatNumber, normalizeForSearch } from '../../domain/format';
 import { repoErrorText, useLocale, useT } from '../../i18n';
 import type { Locale } from '../../i18n';
 import { BottomSheet } from '../../components/ui/BottomSheet';
@@ -19,10 +19,6 @@ import { toast } from '../../components/ui/toast';
 import { deliverBackup, readJsonFile } from './backupFile';
 import styles from './settings.module.css';
 
-const REST_MIN = 30;
-const REST_MAX = 600;
-const REST_STEP = 15;
-const INCREMENTS = [1, 1.25, 2.5, 5] as const;
 
 interface PendingImport {
   raw: unknown;
@@ -121,10 +117,6 @@ export function SettingsScreen(): React.JSX.Element {
     }
   }
 
-  const restSeconds = settings?.restSeconds ?? 120;
-  const setRest = (v: number) =>
-    void repo.updateSettings({ restSeconds: Math.min(REST_MAX, Math.max(REST_MIN, v)) });
-
   const wipeWord = t('settings.wipeWord');
   const wipeMatches = normalizeForSearch(wipeText) === normalizeForSearch(wipeWord);
 
@@ -201,44 +193,6 @@ export function SettingsScreen(): React.JSX.Element {
           )}
           {storage && !storage.supported && <div>{t('settings.storage.unsupported')}</div>}
           <div className="muted small">{t('settings.storage.note')}</div>
-        </section>
-
-        <section className={`card ${styles.section}`}>
-          <h2 className={styles.sectionTitle}>{t('settings.workout.title')}</h2>
-          <div>{t('settings.workout.increment')}</div>
-          <SegmentedControl<string>
-            ariaLabel={t('settings.workout.increment')}
-            value={String(settings?.weightIncrementKg ?? 2.5)}
-            onChange={(v) => void repo.updateSettings({ weightIncrementKg: Number(v) })}
-            options={INCREMENTS.map((v) => ({
-              value: String(v),
-              label: formatKg(v, locale),
-            }))}
-          />
-          <div>{t('settings.rest.label')}</div>
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-secondary btn-icon"
-              aria-label={t('settings.rest.decrease')}
-              disabled={restSeconds <= REST_MIN}
-              onClick={() => setRest(restSeconds - REST_STEP)}
-            >
-              −
-            </button>
-            <div className="spacer" style={{ textAlign: 'center', fontWeight: 600 }}>
-              {t('settings.rest.value', { value: formatNumber(restSeconds, locale, 0) })}
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-icon"
-              aria-label={t('settings.rest.increase')}
-              disabled={restSeconds >= REST_MAX}
-              onClick={() => setRest(restSeconds + REST_STEP)}
-            >
-              +
-            </button>
-          </div>
         </section>
 
         <section className={`card ${styles.section}`}>

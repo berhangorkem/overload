@@ -81,12 +81,12 @@ export function SessionDetailScreen(): React.JSX.Element {
             </div>
           )}
           <div className={styles.stat}>
-            <div className={styles.statValue}>{stats.setCount}</div>
-            <div className="muted small">{t('history.stat.sets')}</div>
+            <div className={styles.statValue}>{stats.exerciseCount}</div>
+            <div className="muted small">{t('history.stat.exercises')}</div>
           </div>
           <div className={styles.stat}>
-            <div className={styles.statValue}>{formatNumber(stats.volumeKg, locale)}</div>
-            <div className="muted small">{t('history.stat.volume')}</div>
+            <div className={styles.statValue}>{stats.setCount}</div>
+            <div className="muted small">{t('history.stat.sets')}</div>
           </div>
         </div>
 

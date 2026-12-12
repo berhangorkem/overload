@@ -1,38 +1,35 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useRepoQuery } from '../../data';
-import type { WorkoutSession } from '../../data';
 import { sessionStats } from '../../domain/calc';
-import { formatDate, formatMonthYear, formatNumber, sessionTitle } from '../../domain/format';
+import { dayKeyForDate, dayLabel, parseLocalDate, todayLocal } from '../../domain/dates';
+import { formatDateShort, formatDuration, sessionTitle } from '../../domain/format';
 import { useT } from '../../i18n';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import styles from './history.module.css';
+import { addDaysLocal, groupByWeek, weekAdherence, weekStartLocal } from './weeks';
 
-const PAGE = 30;
+const WEEKS_PER_PAGE = 8;
 
 export function HistoryScreen(): React.JSX.Element {
   const { t, locale } = useT();
   const navigate = useNavigate();
-  const [pages, setPages] = useState(1);
-  const { data } = useRepoQuery((r) => r.listSessions({ limit: pages * PAGE, offset: 0 }), [pages]);
+  const [shown, setShown] = useState(WEEKS_PER_PAGE);
+  const { data } = useRepoQuery(async (r) => {
+    const [sessions, program] = await Promise.all([r.listSessions(), r.getProgram()]);
+    return { sessions, program };
+  }, []);
 
-  const sessions = data ?? [];
-  const hasMore = sessions.length >= pages * PAGE;
-
-  const groups: { month: string; items: WorkoutSession[] }[] = [];
-  for (const s of sessions) {
-    const month = formatMonthYear(s.date, locale);
-    const g = groups[groups.length - 1];
-    if (g && g.month === month) g.items.push(s);
-    else groups.push({ month, items: [s] });
-  }
+  const weeks = data ? groupByWeek(data.sessions) : [];
+  const today = todayLocal(new Date());
+  const currentWeek = weekStartLocal(today);
 
   return (
     <>
       <PageHeader title={t('history.title')} />
       <div className="screen stack">
-        {data && sessions.length === 0 && (
+        {data && weeks.length === 0 && (
           <EmptyState
             title={t('history.empty.title')}
             action={
@@ -42,35 +39,72 @@ export function HistoryScreen(): React.JSX.Element {
             }
           />
         )}
-        {groups.map((g) => (
-          <section key={g.month}>
-            <h2 className={styles.monthHeader}>{g.month}</h2>
-            <div className="list">
-              {g.items.map((s) => {
-                const st = sessionStats(s);
-                return (
-                  <div key={s.id} className="list-item">
-                    <Link to={`/history/${s.id}`} className={styles.rowLink}>
-                      <div className={styles.rowTop}>
-                        <span className={styles.title}>{sessionTitle(s, locale)}</span>
-                        <span className="muted small">{formatDate(s.date, locale)}</span>
+        {data &&
+          weeks.slice(0, shown).map((w) => {
+            const adh = weekAdherence(w, data.program, today);
+            return (
+              <section key={w.weekStart} className="card stack">
+                <div className={styles.weekHead}>
+                  <span className={styles.title}>
+                    {t('history.week.range', {
+                      from: formatDateShort(w.weekStart, locale),
+                      to: formatDateShort(addDaysLocal(w.weekStart, 6), locale),
+                    })}
+                    {w.weekStart === currentWeek && (
+                      <span className="muted small"> · {t('history.week.current')}</span>
+                    )}
+                  </span>
+                  <span className="muted small">
+                    {t('history.week.adherence', { done: adh.done, total: adh.total })}
+                  </span>
+                </div>
+                <div className={styles.adherence}>
+                  {adh.days.map((d) => (
+                    <div key={d.key} className={`${styles.adhDay} ${styles[`adh_${d.status}`]}`}>
+                      <span className="small">{dayLabel(d.key, 'short', locale)}</span>
+                      <span
+                        className={styles.adhMark}
+                        role="img"
+                        aria-label={t(`history.week.${d.status}`)}
+                      >
+                        {d.status === 'done' ? '✓' : d.status === 'missed' ? '–' : '·'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="list">
+                  {w.sessions.map((s) => {
+                    const st = sessionStats(s);
+                    const meta = [
+                      st.durationMin !== null ? formatDuration(st.durationMin, locale) : null,
+                      t('common.setCount', { count: st.setCount }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <div key={s.id} className="list-item">
+                        <Link to={`/history/${s.id}`} className={styles.rowLink}>
+                          <div className={styles.rowTop}>
+                            <span className={styles.title}>
+                              {dayLabel(dayKeyForDate(parseLocalDate(s.date)), 'short', locale)} ·{' '}
+                              {sessionTitle(s, locale)}
+                            </span>
+                          </div>
+                          <div className="muted small">{meta}</div>
+                        </Link>
                       </div>
-                      <div className="muted small">
-                        {[
-                          t('common.exerciseCount', { count: st.exerciseCount }),
-                          t('common.setCount', { count: st.setCount }),
-                          t('history.row.volume', { value: formatNumber(st.volumeKg, locale) }),
-                        ].join(' · ')}
-                      </div>
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-        {hasMore && (
-          <button type="button" className="btn btn-secondary btn-block" onClick={() => setPages((p) => p + 1)}>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        {weeks.length > shown && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            onClick={() => setShown((n) => n + WEEKS_PER_PAGE)}
+          >
             {t('history.more')}
           </button>
         )}

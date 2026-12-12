@@ -19,10 +19,18 @@
 .chartCard { padding: var(--space-3); }
 .singleValue { text-align: center; padding: var(--space-4) 0; font-size: 20px; font-weight: 600; }
 .rowLink { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; width: 100%; padding: var(--space-2) 0; }
-.rowTop { display: flex; justify-content: space-between; gap: var(--space-2); align-items: baseline; }
+.rowTop { display: flex; gap: var(--space-3); align-items: center; }
 .name { font-weight: 600; }
 .sectionTitle { font-size: 16px; font-weight: 600; margin: 0 0 var(--space-2); }
 .prRow { padding: var(--space-1) 0; }
 .histRow { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; padding: var(--space-2) 0; width: 100%; }
 .chipRow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip { min-height: 44px; }
+.sectionHeader { font-size: 13px; font-weight: 600; color: var(--text-muted); margin: var(--space-2) 0 var(--space-1); }
+.rowIcon { display: inline-flex; flex: none; color: var(--accent); }
+.rowMain { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.never { opacity: 0.55; }
+.trend { flex: none; font-size: 18px; font-weight: 700; width: 24px; text-align: center; }
+.trend_up { color: var(--success); }
+.trend_same { color: var(--text-muted); }
+.trend_down { color: var(--danger); }

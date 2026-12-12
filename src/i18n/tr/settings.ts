@@ -26,12 +26,6 @@ export const settings = {
   'settings.storage.request': 'Kalıcı depolama iste',
   'settings.storage.unsupported': 'Bu tarayıcı kalıcı depolamayı desteklemiyor. Düzenli yedek almayı unutma.',
   'settings.storage.note': "iPhone'da Safari, uzun süre kullanılmayan sitelerin verilerini silebilir. Ana ekrana eklenmiş uygulamayı kullan ve düzenli yedek al.",
-  'settings.workout.title': 'Antrenman',
-  'settings.workout.increment': 'Ağırlık artışı (kg)',
-  'settings.rest.label': 'Dinlenme süresi',
-  'settings.rest.value': '{value} sn',
-  'settings.rest.decrease': 'Dinlenme süresini azalt',
-  'settings.rest.increase': 'Dinlenme süresini artır',
   'settings.program.title': 'Program',
   'settings.program.reset': 'Programı varsayılana sıfırla',
   'settings.program.resetTitle': 'Program sıfırlansın mı?',
@@ -49,4 +43,5 @@ export const settings = {
   'settings.danger.wipeDone': 'Tüm veriler silindi',
   'settings.wipeWord': 'SİL',
   'settings.version': 'Sürüm {version}',
+
 } as const satisfies Record<`settings.${string}`, Message>;
