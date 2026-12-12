@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
+import { lockScroll, unlockScroll } from './scrollLock';
 import styles from './ui.module.css';
 
 const FOCUSABLE =
@@ -25,8 +26,7 @@ export function BottomSheet(p: {
     const previous = document.activeElement as HTMLElement | null;
     const sheet = sheetRef.current;
     sheet?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockScroll();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -57,7 +57,7 @@ export function BottomSheet(p: {
     document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('keydown', onKey, true);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
       previous?.focus?.();
     };
   }, [open]);

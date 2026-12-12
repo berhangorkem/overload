@@ -20,5 +20,8 @@ export const common: Messages<typeof tr> = {
   'common.error.storage': 'Storage error.',
   'common.error.quota': 'Storage is full.',
   'common.error.nameBlank': 'Name cannot be empty.',
+  'common.error.invalidRest': 'Rest time must be between 30 and 600 s.',
+  'common.error.invalidAlternatives': 'Invalid alternative exercise list.',
+  'common.error.invalidInput': 'Invalid value.',
   'common.error.nameDuplicate': 'An exercise with this name already exists.',
 };

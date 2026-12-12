@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { tStatic } from '../i18n';
+import { repoErrorText, tStatic } from '../i18n';
+import { recoverApp } from './sw';
 import styles from './AppLayout.module.css';
 
 interface State {
@@ -22,8 +23,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <div className={styles.boot} role="alert">
         <h1>{tStatic('pwa.errorBoundary.title')}</h1>
-        <p className={styles.bootDetail}>{this.state.error.message}</p>
-        <button type="button" className="btn btn-primary btn-lg" onClick={() => location.reload()}>
+        <p className={styles.bootDetail}>{repoErrorText(tStatic, this.state.error)}</p>
+        <button type="button" className="btn btn-primary btn-lg" onClick={recoverApp}>
           {tStatic('pwa.errorBoundary.reload')}
         </button>
       </div>

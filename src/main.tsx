@@ -7,9 +7,12 @@ import {
   getStorageStatus,
   requestPersistentStorage,
 } from './data';
-import { I18nProvider, readBootLocale, translate } from './i18n';
+import { I18nProvider, readBootLocale, repoErrorText, translate } from './i18n';
+import { initServiceWorker, recoverApp } from './app/sw';
 import { App } from './app/App';
 import bootStyles from './app/AppLayout.module.css';
+
+initServiceWorker();
 
 const rootEl = document.getElementById('root')!;
 const root = createRoot(rootEl);
@@ -25,12 +28,12 @@ function Splash(): React.JSX.Element {
 }
 
 function BootError(p: { error: unknown }): React.JSX.Element {
-  const message = p.error instanceof Error ? p.error.message : String(p.error);
+  const message = repoErrorText((k, params) => translate(bootLocale, k, params), p.error);
   return (
     <div className={bootStyles.boot} role="alert">
       <h1>{translate(bootLocale, 'pwa.bootError.title')}</h1>
       <p className={bootStyles.bootDetail}>{message}</p>
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => location.reload()}>
+      <button type="button" className="btn btn-primary btn-lg" onClick={recoverApp}>
         {translate(bootLocale, 'pwa.bootError.retry')}
       </button>
     </div>

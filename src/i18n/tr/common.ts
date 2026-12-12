@@ -19,5 +19,8 @@ export const common = {
   'common.error.storage': 'Depolama hatası.',
   'common.error.quota': 'Depolama alanı dolu.',
   'common.error.nameBlank': 'İsim boş olamaz.',
+  'common.error.invalidRest': 'Dinlenme süresi 30–600 sn arasında olmalı.',
+  'common.error.invalidAlternatives': 'Geçersiz alternatif egzersiz listesi.',
+  'common.error.invalidInput': 'Geçersiz değer.',
   'common.error.nameDuplicate': 'Bu isimde bir egzersiz zaten var.',
 } as const satisfies Record<`common.${string}`, Message>;
