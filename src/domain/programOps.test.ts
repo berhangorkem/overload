@@ -6,27 +6,27 @@ import { seedProgram } from '../data/seed';
 import { translate } from '../i18n/translate';
 import { deepFreeze } from '../test/factories';
 
-const day = () => deepFreeze(seedProgram('2026-01-01T00:00:00.000Z')[2]); // wed, 5 items
+const day = () => deepFreeze(seedProgram('2026-01-01T00:00:00.000Z')[2]); // wed, 6 items
 
 describe('programOps', () => {
   it('addProgramItem uses defaults and appends', () => {
     const d = addProgramItem(day(), 'lateral-raise');
-    const it = d.items[5];
+    const it = d.items[6];
     expect(it).toMatchObject({
       exerciseId: 'lateral-raise', targetSets: 2, repMin: 8, repMax: 10, intensity: '', note: '',
     });
     expect(it.id).toBeTruthy();
-    expect(addProgramItem(day(), 'x', { targetSets: 4 }).items[5].targetSets).toBe(4);
+    expect(addProgramItem(day(), 'x', { targetSets: 4 }).items[6].targetSets).toBe(4);
   });
   it('update / remove', () => {
     const d = updateProgramItem(day(), 'wed-1', { repMin: 7, repMax: 9 });
     expect(d.items[0]).toMatchObject({ repMin: 7, repMax: 9, id: 'wed-1' });
-    expect(removeProgramItem(day(), 'wed-1').items).toHaveLength(4);
+    expect(removeProgramItem(day(), 'wed-1').items).toHaveLength(5);
   });
   it('move, no-op at edges', () => {
     const d = day();
     expect(moveProgramItem(d, 'wed-1', -1)).toBe(d);
-    expect(moveProgramItem(d, 'wed-5', 1)).toBe(d);
+    expect(moveProgramItem(d, 'wed-6', 1)).toBe(d);
     expect(moveProgramItem(d, 'wed-1', 1).items.map((i) => i.id).slice(0, 2)).toEqual(['wed-2', 'wed-1']);
   });
   it('validateProgramItem', () => {

@@ -77,7 +77,8 @@ export function parseDecimal(s: string): number | null {
   if (t === '') return null;
   if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
   const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n)) return null;
+  return n === 0 ? 0 : n; // normalises -0
 }
 
 /** Locale-independent: Turkish-diacritic-folding search normalizer. */

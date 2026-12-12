@@ -37,10 +37,10 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       return r;
     }
 
-    it('init seeds 19 exercises + 7 days, idempotent', async () => {
+    it('init seeds 21 exercises + 7 days, idempotent', async () => {
       const r = await fresh();
       await r.init();
-      expect(await r.listExercises()).toHaveLength(19);
+      expect(await r.listExercises()).toHaveLength(21);
       const program = await r.getProgram();
       expect(program.map((d) => d.id)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
       expect(program[0].items).toHaveLength(7);
@@ -76,7 +76,7 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       const s = await r.startSession('mon', '2026-12-07');
       expect(s).toMatchObject({ dayKey: 'mon', status: 'in_progress', date: '2026-12-07', title: 'Göğüs / Omuz / Triceps' });
       expect(s.entries).toHaveLength(7);
-      expect(s.entries[4]).toMatchObject({ exerciseId: 'lateral-raise', targetSets: 3, repMin: 8, repMax: 10, intensity: 'Failure' });
+      expect(s.entries[4]).toMatchObject({ exerciseId: 'lateral-raise', targetSets: 3, repMin: 8, repMax: 10, intensity: '' });
       expect(s.entries[4].sets).toHaveLength(3);
       expect(await r.getActiveSession()).toEqual(s);
       await expectRepoError(r.startSession('tue'), 'ACTIVE_SESSION_EXISTS');
@@ -180,7 +180,7 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       await r.saveSession(logSet(s, 'lateral-raise', 10, 10));
       await r.finishSession(s.id);
       const sums = await r.getExerciseSummaries();
-      expect(sums).toHaveLength(19);
+      expect(sums).toHaveLength(21);
       expect(sums[0]).toMatchObject({ lastDate: '2026-12-07', sessionCount: 1 });
       expect(sums[0].exercise.id).toBe('lateral-raise');
       expect(sums[0].records.maxWeight?.value).toBe(10);
@@ -194,15 +194,15 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       r.subscribe((e) => events.push(e));
       const edited = addProgramItem(wed, 'lateral-raise');
       const saved = await r.saveProgramDay(edited);
-      expect(saved.items).toHaveLength(6);
+      expect(saved.items).toHaveLength(7);
       expect(saved.updatedAt >= wed.updatedAt).toBe(true);
-      expect((await r.getProgramDay('wed')).items).toHaveLength(6);
+      expect((await r.getProgramDay('wed')).items).toHaveLength(7);
       await expectRepoError(
         r.saveProgramDay({ ...wed, items: [{ ...wed.items[0], targetSets: 0 }] }), 'VALIDATION',
       );
-      expect((await r.getProgramDay('wed')).items).toHaveLength(6);
+      expect((await r.getProgramDay('wed')).items).toHaveLength(7);
       await r.resetProgramToSeed();
-      expect((await r.getProgramDay('wed')).items).toHaveLength(5);
+      expect((await r.getProgramDay('wed')).items).toHaveLength(6);
       expect(events.map((e) => e.table)).toEqual(['programDays', 'all']);
     });
 
@@ -211,7 +211,7 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       const s = await r.startSession('wed', '2026-12-09');
       const wed = await r.getProgramDay('wed');
       await r.saveProgramDay({ ...wed, items: [] });
-      expect((await r.getSession(s.id))!.entries).toHaveLength(5);
+      expect((await r.getSession(s.id))!.entries).toHaveLength(6);
     });
 
     it('settings: defaults, language round-trip, validation', async () => {
@@ -247,12 +247,12 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       r.subscribe((e) => events.push(e));
       await r.wipeAll();
       expect(await r.listSessions()).toHaveLength(0);
-      expect(await r.listExercises()).toHaveLength(19);
+      expect(await r.listExercises()).toHaveLength(21);
       expect(await r.getSettings()).toMatchObject({ language: 'en', weightIncrementKg: 2.5, lastExportAt: null, seedVersion: 1 });
-      expect((await r.getProgramDay('wed')).items).toHaveLength(5);
+      expect((await r.getProgramDay('wed')).items).toHaveLength(6);
 
       const res = await r.importAll(json);
-      expect(res).toEqual({ exercises: 20, programDays: 7, sessions: 2 });
+      expect(res).toEqual({ exercises: 22, programDays: 7, sessions: 2 });
       const after = await r.exportAll();
       expect(after.data).toEqual(before.data);
       expect(events.map((e) => e.table)).toEqual(['all', 'all']);
@@ -292,6 +292,56 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       await expectRepoError(r.importAll(null), 'INVALID_BACKUP');
       const after = await r.exportAll();
       expect(after.data).toEqual(before.data);
+    });
+
+    it('v1.1: alternativeIds validation and persistence', async () => {
+      const r = await fresh();
+      const up = await r.updateExercise('lateral-raise', { alternativeIds: ['shoulder-press-machine', 'hammer-curl'] });
+      expect(up.alternativeIds).toEqual(['shoulder-press-machine', 'hammer-curl']);
+      expect((await r.getExercise('lateral-raise'))?.alternativeIds).toEqual(['shoulder-press-machine', 'hammer-curl']);
+      expect((await r.getExercise('hammer-curl'))?.alternativeIds).toBeUndefined();
+      await expectRepoError(r.updateExercise('lateral-raise', { alternativeIds: ['lateral-raise'] }), 'VALIDATION', 'INVALID_ALTERNATIVES');
+      await expectRepoError(r.updateExercise('lateral-raise', { alternativeIds: ['nope'] }), 'VALIDATION', 'INVALID_ALTERNATIVES');
+      await expectRepoError(r.updateExercise('lateral-raise', { alternativeIds: ['hammer-curl', 'hammer-curl'] }), 'VALIDATION', 'INVALID_ALTERNATIVES');
+      expect((await r.updateExercise('lateral-raise', { alternativeIds: [] })).alternativeIds).toEqual([]);
+      await r.updateExercise('lateral-raise', { alternativeIds: ['hammer-curl'] });
+      const file = JSON.parse(JSON.stringify(await r.exportAll()));
+      await r.wipeAll();
+      await r.importAll(file);
+      expect((await r.getExercise('lateral-raise'))?.alternativeIds).toEqual(['hammer-curl']);
+    });
+
+    it('v1.1: restSeconds default, validation, wipe reset, import default', async () => {
+      const r = await fresh();
+      expect((await r.getSettings()).restSeconds).toBe(120);
+      expect((await r.updateSettings({ restSeconds: 90 })).restSeconds).toBe(90);
+      for (const bad of [15, 610, 100, 45.5, NaN, 601]) {
+        await expectRepoError(r.updateSettings({ restSeconds: bad }), 'VALIDATION', 'INVALID_REST_SECONDS');
+      }
+      await r.updateSettings({ restSeconds: 30 });
+      await r.updateSettings({ restSeconds: 600 });
+      expect((await r.getSettings()).restSeconds).toBe(600);
+      const file = JSON.parse(JSON.stringify(await r.exportAll()));
+      await r.wipeAll();
+      expect((await r.getSettings()).restSeconds).toBe(120);
+      await r.importAll(file);
+      expect((await r.getSettings()).restSeconds).toBe(600);
+      delete file.data.settings.restSeconds;
+      await r.importAll(file);
+      expect((await r.getSettings()).restSeconds).toBe(120);
+    });
+
+    it('resetProgramToSeed re-creates removed seed exercises', async () => {
+      const r = await fresh();
+      const file = JSON.parse(JSON.stringify(await r.exportAll()));
+      file.data.exercises = file.data.exercises.filter((e: { id: string }) => e.id !== 'hip-adduction');
+      file.data.programDays.forEach((d: { items: { exerciseId: string }[] }) => {
+        d.items = d.items.filter((i) => i.exerciseId !== 'hip-adduction');
+      });
+      await r.importAll(file);
+      expect((await r.listExercises()).some((e) => e.id === 'hip-adduction')).toBe(false);
+      await r.resetProgramToSeed();
+      expect((await r.getExercise('hip-adduction'))?.name).toBe('Hip Adduction');
     });
 
     it('entries helper sanity: mkEntry/mkSet usable', () => {

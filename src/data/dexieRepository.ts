@@ -8,7 +8,7 @@ import {
 } from './queries';
 import {
   Emitter, mergeSettings, nowIso, prepareForSave, sortExercises, sortProgram, uniqueExerciseIds,
-  validateExerciseName, validateProgramDay, validateSettingsPatch,
+  validateAlternatives, validateExerciseName, validateProgramDay, validateSettingsPatch,
 } from './repoShared';
 import { RepoError, type Repository } from './repository';
 import { SEED_VERSION, seedExercises, seedProgram } from './seed';
@@ -126,7 +126,7 @@ export class DexieRepository implements Repository {
 
   updateExercise(
     id: string,
-    patch: Partial<Pick<Exercise, 'name' | 'muscleGroup'>>,
+    patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>>,
   ): Promise<Exercise> {
     return wrap(async () => {
       const next = await this.db.transaction('rw', this.db.exercises, async () => {
@@ -137,6 +137,9 @@ export class DexieRepository implements Repository {
           n.name = validateExerciseName(patch.name, (await this.liveExercises()).filter((e) => e.id !== id));
         }
         if (patch.muscleGroup !== undefined) n.muscleGroup = patch.muscleGroup;
+        if (patch.alternativeIds !== undefined) {
+          n.alternativeIds = validateAlternatives(id, patch.alternativeIds, await this.liveExercises());
+        }
         await this.db.exercises.put(n);
         return n;
       });

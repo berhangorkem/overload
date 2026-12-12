@@ -43,7 +43,7 @@ describe('DexieRepository specifics', () => {
     const b = new DexieRepository(name);
     opened.push(b);
     await b.init();
-    expect(await b.listExercises()).toHaveLength(19); // no duplicate seeding
+    expect(await b.listExercises()).toHaveLength(21); // no duplicate seeding
     expect(await b.listSessions()).toHaveLength(1);
   });
 
@@ -51,7 +51,7 @@ describe('DexieRepository specifics', () => {
     const r = new DexieRepository(`overload-conc-${Math.random().toString(36).slice(2)}`);
     opened.push(r);
     await Promise.all([r.init(), r.init(), r.init()]);
-    expect(await r.listExercises()).toHaveLength(19);
+    expect(await r.listExercises()).toHaveLength(21);
   });
 
   it('missing language row falls back to tr', async () => {

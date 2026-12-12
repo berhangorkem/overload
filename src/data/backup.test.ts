@@ -14,7 +14,7 @@ function valid(): BackupFile {
       exercises: seedExercises(NOW),
       programDays: seedProgram(NOW),
       sessions: [mkSession('2026-12-01', [mkEntry('lateral-raise', [mkSet(10, 10)])])],
-      settings: { weightIncrementKg: 2.5, lastExportAt: null, installHintDismissedAt: null, seedVersion: 1, language: 'en' },
+      settings: { weightIncrementKg: 2.5, lastExportAt: null, installHintDismissedAt: null, seedVersion: 1, language: 'en', restSeconds: 90 },
     },
   };
 }
@@ -79,6 +79,74 @@ describe('migrateBackup', () => {
       b.data.sessions[0].dayKey = 'mon';
     }));
     expect(kept.data.sessions[0].title).toBe('Serbest antrenman');
+  });
+});
+
+describe('deep validation (v1.1)', () => {
+  const c = (fn: (b: any) => void) => code(mutate(fn));
+  it('accepts restSeconds, defaulting to 120', () => {
+    expect(migrateBackup(valid()).data.settings.restSeconds).toBe(90);
+    expect(migrateBackup(mutate((b) => delete b.data.settings.restSeconds)).data.settings.restSeconds).toBe(120);
+  });
+  it('settings validated like updateSettings', () => {
+    expect(c((b) => (b.data.settings.restSeconds = 100))).toBe('BAD_SETTINGS');
+    expect(c((b) => (b.data.settings.restSeconds = 20))).toBe('BAD_SETTINGS');
+    expect(c((b) => (b.data.settings.weightIncrementKg = 0))).toBe('BAD_SETTINGS');
+    expect(c((b) => (b.data.settings.lastExportAt = 'garbage'))).toBe('BAD_SETTINGS');
+  });
+  it('alternativeIds', () => {
+    expect(migrateBackup(mutate((b) => (b.data.exercises[0].alternativeIds = [b.data.exercises[1].id]))).data.exercises[0].alternativeIds).toHaveLength(1);
+    expect(c((b) => (b.data.exercises[0].alternativeIds = [b.data.exercises[0].id]))).toBe('BAD_ALTERNATIVES');
+    expect(c((b) => (b.data.exercises[0].alternativeIds = ['ghost']))).toBe('BAD_ALTERNATIVES');
+    expect(c((b) => (b.data.exercises[0].alternativeIds = [b.data.exercises[1].id, b.data.exercises[1].id]))).toBe('BAD_ALTERNATIVES');
+    expect(c((b) => (b.data.exercises[0].alternativeIds = 'x'))).toBe('BAD_ALTERNATIVES');
+  });
+  it('dates', () => {
+    expect(c((b) => (b.data.sessions[0].date = '2026-02-30'))).toBe('BAD_SESSION');
+    expect(c((b) => (b.data.sessions[0].date = '12/12/2026'))).toBe('BAD_SESSION');
+    expect(c((b) => (b.data.sessions[0].startedAt = 'nope'))).toBe('BAD_DATE');
+    expect(c((b) => (b.data.sessions[0].finishedAt = 'nope'))).toBe('BAD_DATE');
+    expect(c((b) => (b.data.sessions[0].updatedAt = 5))).toBe('BAD_DATE');
+    expect(c((b) => (b.data.exercises[0].createdAt = 'x'))).toBe('BAD_DATE');
+    expect(c((b) => (b.data.sessions[0].entries[0].sets[0].doneAt = 'x'))).toBe('BAD_DATE');
+  });
+  it('sets and entries', () => {
+    expect(c((b) => (b.data.sessions[0].entries[0].sets[0].done = 'yes'))).toBe('BAD_SET');
+    expect(c((b) => (b.data.sessions[0].entries[0].sets[0].reps = -1))).toBe('BAD_SET');
+    expect(c((b) => (b.data.sessions[0].entries[0].sets[0].weightKg = -5))).toBe('BAD_SET');
+    expect(migrateBackup(mutate((b) => (b.data.sessions[0].entries[0].sets[0].weightKg = 0))).data.sessions).toHaveLength(1);
+    expect(c((b) => {
+      const e = b.data.sessions[0].entries[0];
+      e.sets.push({ ...e.sets[0] });
+    })).toBe('DUPLICATE_SET');
+    expect(c((b) => {
+      const s = b.data.sessions[0];
+      s.entries.push({ ...s.entries[0], sets: [] });
+    })).toBe('DUPLICATE_ENTRY');
+    expect(c((b) => delete b.data.sessions[0].entries[0].id)).toBe('BAD_ENTRY');
+  });
+  it('duplicate ids', () => {
+    expect(c((b) => (b.data.exercises[1].id = b.data.exercises[0].id))).toBe('DUPLICATE_EXERCISE');
+    expect(c((b) => b.data.sessions.push(structuredClone(b.data.sessions[0])))).toBe('DUPLICATE_SESSION');
+  });
+  it('program items', () => {
+    expect(c((b) => (b.data.programDays[0].items[0].exerciseId = 'ghost'))).toBe('DANGLING_EXERCISE');
+    expect(c((b) => (b.data.programDays[0].items[0].targetSets = 0))).toBe('BAD_PROGRAM_ITEM');
+    expect(c((b) => (b.data.programDays[0].items[0].repMax = 1))).toBe('BAD_PROGRAM_ITEM');
+    expect(c((b) => (b.data.programDays[0].items[1].id = b.data.programDays[0].items[0].id))).toBe('DUPLICATE_PROGRAM_ITEM');
+    expect(c((b) => delete b.data.programDays[0].items[0].intensity)).toBe('BAD_PROGRAM_ITEM');
+  });
+  it('at most one live in_progress session', () => {
+    const two = (b: any, deleted: boolean) => {
+      const mk = (id: string) => ({ ...structuredClone(b.data.sessions[0]), id, status: 'in_progress', finishedAt: null,
+        entries: [] });
+      const s1 = mk('a1');
+      const s2 = mk('a2');
+      if (deleted) s2.deletedAt = '2026-12-02T00:00:00.000Z';
+      b.data.sessions.push(s1, s2);
+    };
+    expect(c((b) => two(b, false))).toBe('MULTIPLE_ACTIVE_SESSIONS');
+    expect(c((b) => two(b, true))).toBeUndefined();
   });
 });
 

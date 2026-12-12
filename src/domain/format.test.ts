@@ -12,6 +12,8 @@ describe('parseDecimal', () => {
     expect(parseDecimal(' 80 ')).toBe(80);
     expect(parseDecimal('0')).toBe(0);
     expect(parseDecimal('1.234')).toBe(1.234);
+    expect(Object.is(parseDecimal('-0'), 0)).toBe(true);
+    expect(Object.is(parseDecimal('-0,0'), 0)).toBe(true);
   });
   it('rejects junk', () => {
     expect(parseDecimal('')).toBeNull();

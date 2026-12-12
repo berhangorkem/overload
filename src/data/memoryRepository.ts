@@ -4,7 +4,7 @@ import { newId } from '../domain/ids';
 import { migrateBackup } from './backup';
 import {
   Emitter, clone, mergeSettings, nowIso, prepareForSave, sortExercises, sortProgram,
-  uniqueExerciseIds, validateExerciseName, validateProgramDay, validateSettingsPatch,
+  uniqueExerciseIds, validateAlternatives, validateExerciseName, validateProgramDay, validateSettingsPatch,
 } from './repoShared';
 import {
   compareSessionsDesc, historyFrom, isCompletedLive, lastPerformanceFrom, summariesFrom,
@@ -74,7 +74,7 @@ export class MemoryRepository implements Repository {
 
   async updateExercise(
     id: string,
-    patch: Partial<Pick<Exercise, 'name' | 'muscleGroup'>>,
+    patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>>,
   ): Promise<Exercise> {
     const cur = this.exercises.get(id);
     if (!cur || cur.deletedAt !== null) throw new RepoError('NOT_FOUND', 'EXERCISE_NOT_FOUND');
@@ -83,6 +83,9 @@ export class MemoryRepository implements Repository {
       next.name = validateExerciseName(patch.name, this.liveExercises().filter((e) => e.id !== id));
     }
     if (patch.muscleGroup !== undefined) next.muscleGroup = patch.muscleGroup;
+    if (patch.alternativeIds !== undefined) {
+      next.alternativeIds = validateAlternatives(id, patch.alternativeIds, this.liveExercises());
+    }
     this.exercises.set(id, next);
     this.emitter.emit({ table: 'exercises' });
     return clone(next);

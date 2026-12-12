@@ -53,6 +53,23 @@ export function validateExerciseName(name: string, others: Exercise[]): string {
   return trimmed;
 }
 
+/** Alternatives must exist (non-deleted), not include the exercise itself, and be unique. */
+export function validateAlternatives(id: string, alts: string[], live: Exercise[]): string[] {
+  const known = new Set(live.map((e) => e.id));
+  const seen = new Set<string>();
+  for (const a of alts) {
+    if (typeof a !== 'string' || a === id || seen.has(a) || !known.has(a)) {
+      throw new RepoError('VALIDATION', 'INVALID_ALTERNATIVES');
+    }
+    seen.add(a);
+  }
+  return [...alts];
+}
+
+export function isValidRestSeconds(n: unknown): boolean {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 30 && n <= 600 && (n - 30) % 15 === 0;
+}
+
 export function validateProgramDay(day: ProgramDay): void {
   for (const item of day.items) {
     if (validateProgramItem(item)) throw new RepoError('VALIDATION', 'INVALID_TARGETS');
@@ -62,6 +79,9 @@ export function validateProgramDay(day: ProgramDay): void {
 export function validateSettingsPatch(patch: Partial<Settings>): void {
   if (patch.language !== undefined && !LOCALES.includes(patch.language)) {
     throw new RepoError('VALIDATION', 'INVALID_LANGUAGE');
+  }
+  if (patch.restSeconds !== undefined && !isValidRestSeconds(patch.restSeconds)) {
+    throw new RepoError('VALIDATION', 'INVALID_REST_SECONDS');
   }
   if (
     patch.weightIncrementKg !== undefined &&

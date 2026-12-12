@@ -22,7 +22,7 @@ export interface Repository {
   listExercises(): Promise<Exercise[]>;                         // non-deleted, sorted by name (tr collation, independent of the UI language: names are data)
   getExercise(id: string): Promise<Exercise | undefined>;
   createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise>; // VALIDATION ('NAME_BLANK' | 'NAME_DUPLICATE') if name blank or duplicate (case/diacritic-insensitive)
-  updateExercise(id: string, patch: Partial<Pick<Exercise, 'name' | 'muscleGroup'>>): Promise<Exercise>;
+  updateExercise(id: string, patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>>): Promise<Exercise>;
 
   // ---- program ----
   getProgram(): Promise<ProgramDay[]>;                          // always 7 days, Monday→Sunday

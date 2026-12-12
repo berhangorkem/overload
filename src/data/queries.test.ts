@@ -68,7 +68,7 @@ describe('summariesFrom', () => {
       mkSession('2026-01-09', [mkEntry('cable-row', [mkSet(10, 10)])], { deletedAt: 'x' }),
     ];
     const r = summariesFrom(ex, sessions);
-    expect(r).toHaveLength(18);
+    expect(r).toHaveLength(20);
     expect(r[0].exercise.id).toBe('lateral-raise');
     expect(r[0]).toMatchObject({ sessionCount: 1, lastDate: '2026-01-08' });
     expect(r[0].records.maxWeight?.value).toBe(10);

@@ -97,7 +97,7 @@ describe('sessionOps', () => {
     expect(s.entries).toHaveLength(7);
     expect(s.entries[0]).toMatchObject({
       programItemId: 'mon-1', exerciseId: 'plate-loaded-chest-press', source: 'program',
-      targetSets: 2, repMin: 5, repMax: 6, intensity: 'RIR 1',
+      targetSets: 2, repMin: 5, repMax: 6, intensity: '',
     });
     expect(s.entries[0].sets).toHaveLength(2);
     expect(s.exerciseIds).toContain('lateral-raise');

@@ -23,6 +23,8 @@ export interface Exercise extends SyncMeta {
   name: string;
   muscleGroup: MuscleGroup;
   createdAt: ISODateTime;
+  /** Ids of alternative exercises (missing = []). */
+  alternativeIds?: string[];
 }
 
 export interface ProgramItem {
@@ -89,6 +91,7 @@ export interface Settings {
   installHintDismissedAt: ISODateTime | null;
   seedVersion: number;                     // 0 = never seeded
   language: Locale;                        // 'tr' | 'en'; UI language, default 'tr' (§2.4)
+  restSeconds: number;                     // default rest timer, 30..600 step 15, default 120
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -97,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   installHintDismissedAt: null,
   seedVersion: 0,
   language: 'tr',
+  restSeconds: 120,
 };
 
 /** Physical row in the settings table */
