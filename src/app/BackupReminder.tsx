@@ -11,27 +11,39 @@ export function BackupReminder(): React.JSX.Element | null {
   const { pathname } = useLocation();
   const [dismissed, setDismissed] = useState(false);
   const { data } = useRepoQuery(async (r) => {
-    const [settings, sessions] = await Promise.all([r.getSettings(), r.listSessions({ limit: 1 })]);
-    return { lastExportAt: settings.lastExportAt, hasData: sessions.length > 0 };
+    const [settings, sessions] = await Promise.all([r.getSettings(), r.listSessions()]);
+    const oldest = sessions.reduce<number>((min, s) => {
+      const ts = Date.parse(s.startedAt);
+      return Number.isNaN(ts) ? min : Math.min(min, ts);
+    }, Infinity);
+    return { lastExportAt: settings.lastExportAt, count: sessions.length, oldest };
   }, []);
 
-  if (!data || dismissed || !data.hasData || pathname.startsWith('/settings')) return null;
+  if (!data || dismissed || data.count === 0 || pathname.startsWith('/settings')) return null;
   const last = data.lastExportAt ? Date.parse(data.lastExportAt) : NaN;
-  const stale = Number.isNaN(last) || Date.now() - last > WEEK_MS;
-  if (!stale) return null;
+  const hasBackup = !Number.isNaN(last);
+  let messageKey: 'pwa.backupReminder' | 'pwa.backupReminder.never';
+  if (hasBackup) {
+    if (Date.now() - last <= WEEK_MS) return null;
+    messageKey = 'pwa.backupReminder';
+  } else {
+    if (!(data.count >= 3 || Date.now() - data.oldest >= WEEK_MS)) return null;
+    messageKey = 'pwa.backupReminder.never';
+  }
 
   return (
     <div className={styles.banner} role="status">
-      <p className={styles.bannerText}>{t('pwa.backupReminder')}</p>
-      <Link to="/settings" className="btn btn-secondary">
+      <p className={styles.bannerText}>{t(messageKey)}</p>
+      <Link to="/settings" className={`btn btn-secondary ${styles.bannerBtn}`}>
         {t('pwa.backupReminder.action')}
       </Link>
       <button
         type="button"
-        className="btn btn-ghost"
+        className="btn btn-ghost btn-icon"
+        aria-label={t('pwa.backupReminder.dismiss')}
         onClick={() => setDismissed(true)}
       >
-        {t('pwa.backupReminder.dismiss')}
+        ×
       </button>
     </div>
   );

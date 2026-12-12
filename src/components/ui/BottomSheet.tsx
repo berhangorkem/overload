@@ -17,9 +17,11 @@ export function BottomSheet(p: {
   const onCloseRef = useRef(p.onClose);
   onCloseRef.current = p.onClose;
   const { open } = p;
+  const openedAt = useRef(0);
 
   useEffect(() => {
     if (!open) return;
+    openedAt.current = Date.now();
     const previous = document.activeElement as HTMLElement | null;
     const sheet = sheetRef.current;
     sheet?.focus();
@@ -64,8 +66,9 @@ export function BottomSheet(p: {
   return createPortal(
     <div
       className={styles.backdrop}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
-        if (e.target === e.currentTarget) p.onClose();
+        if (e.target === e.currentTarget && Date.now() - openedAt.current > 300) p.onClose();
       }}
     >
       <div
@@ -76,7 +79,17 @@ export function BottomSheet(p: {
         aria-label={p.title ?? t('common.close')}
         tabIndex={-1}
       >
-        {p.title && <h2 className={styles.sheetTitle}>{p.title}</h2>}
+        <div className={styles.sheetHeader}>
+          {p.title && <h2 className={styles.sheetTitle}>{p.title}</h2>}
+          <button
+            type="button"
+            className={styles.sheetClose}
+            aria-label={t('common.close')}
+            onClick={p.onClose}
+          >
+            ×
+          </button>
+        </div>
         {p.children}
       </div>
     </div>,

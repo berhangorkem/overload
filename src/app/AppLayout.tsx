@@ -10,12 +10,12 @@ export function AppLayout(): React.JSX.Element {
   return (
     <>
       <main>
+        <InstallHint />
         <BackupReminder />
         <Outlet />
       </main>
       <div className={styles.floating}>
         <UpdatePrompt />
-        <InstallHint />
       </div>
       <BottomNav />
       <ToastHost />

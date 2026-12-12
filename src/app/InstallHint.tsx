@@ -7,11 +7,23 @@ interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
 }
 
+const DISMISS_KEY = 'overload.installHintDismissed';
+
 function isIOS(): boolean {
+  if (/Android/.test(navigator.userAgent)) return false;
   return (
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   );
+}
+
+// Kept outside the DB so wipeAll() does not bring the hint back.
+function dismissedLocally(): boolean {
+  try {
+    return localStorage.getItem(DISMISS_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function isStandalone(): boolean {
@@ -51,7 +63,7 @@ export function InstallHint(): React.JSX.Element | null {
     };
   }, []);
 
-  if (!settings || settings.installHintDismissedAt !== null || hidden || isStandalone()) {
+  if (!settings || settings.installHintDismissedAt !== null || dismissedLocally() || hidden || isStandalone()) {
     return null;
   }
 
@@ -60,6 +72,11 @@ export function InstallHint(): React.JSX.Element | null {
 
   const dismiss = () => {
     setHidden(true);
+    try {
+      localStorage.setItem(DISMISS_KEY, new Date().toISOString());
+    } catch {
+      /* ignore */
+    }
     repo.updateSettings({ installHintDismissedAt: new Date().toISOString() }).catch(() => {});
   };
 
