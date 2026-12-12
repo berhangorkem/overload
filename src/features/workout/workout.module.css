@@ -1,7 +1,7 @@
 .setRow {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1.1fr) minmax(0, 1fr) 48px;
-  gap: 4px;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 2px;
   align-items: center;
   border-radius: var(--radius-sm);
   padding: 2px 0;
@@ -30,7 +30,7 @@
   overflow: hidden;
 }
 .stepBtn {
-  flex: 0 0 38px;
+  flex: 0 0 44px;
   height: 48px;
   padding: 0;
   border: 0;
@@ -62,7 +62,7 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .check {
-  width: 48px;
+  width: 44px;
   height: 48px;
   padding: 0;
   border: 1px solid var(--border);
@@ -79,8 +79,8 @@
 }
 .colHead {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1.1fr) minmax(0, 1fr) 48px;
-  gap: 4px;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 2px;
   font-size: 12px;
   color: var(--text-muted);
   text-align: center;
@@ -103,6 +103,7 @@
   font-size: 17px;
   overflow-wrap: anywhere;
   padding-top: 12px;
+  pointer-events: none;
 }
 .noteText {
   font-size: 14px;
@@ -122,6 +123,7 @@
   font-size: 16px;
 }
 .dayChips {
+  scrollbar-width: none;
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
@@ -221,4 +223,17 @@
 .toggleRow input {
   width: 24px;
   height: 24px;
+}
+
+.dayChips::-webkit-scrollbar {
+  display: none;
+}
+.menuBtn {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 48px;
+  align-self: flex-start;
+}
+.menuBtn > * {
+  pointer-events: none;
 }

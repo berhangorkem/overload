@@ -155,7 +155,7 @@ export function WorkoutScreen(): React.JSX.Element {
       </div>
     );
   }
-  if (!session) return <div className="screen" />;
+  if (!session || !exercises) return <div className="screen" />;
 
   const completed = session.status === 'completed';
   const minutes = completed

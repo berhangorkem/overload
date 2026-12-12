@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -32,6 +32,16 @@ export function TodayScreen(): React.JSX.Element {
   const program = useRepoQuery((r) => r.getProgram(), []);
   const exercises = useRepoQuery((r) => r.listExercises(), []);
   const settings = useRepoQuery((r) => r.getSettings(), []);
+
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const hasActive = Boolean(active.data);
+  const ready = active.data !== undefined || !active.loading;
+  useEffect(() => {
+    const box = chipsRef.current;
+    const chip = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!box || !chip) return;
+    box.scrollLeft = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
+  }, [selected, hasActive, ready]);
 
   const day = program.data?.find((d) => d.id === selected);
   const items = useMemo(() => (day && !day.isRest ? day.items : []), [day]);
@@ -127,7 +137,7 @@ export function TodayScreen(): React.JSX.Element {
         subtitle={day ? dayTitle(day, locale) : undefined}
       />
       <div className="screen stack">
-        <div className={styles.dayChips} role="group" aria-label={t('today.days.aria')}>
+        <div ref={chipsRef} className={styles.dayChips} role="group" aria-label={t('today.days.aria')}>
           {DAY_KEYS.map((k) => (
             <button
               key={k}

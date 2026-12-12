@@ -25,11 +25,13 @@ export function ProgramScreen(): React.JSX.Element {
                 <div style={{ fontWeight: 600 }}>{dayLabel(d.id, 'long', locale)}</div>
                 <div className="muted small">{dayTitle(d, locale)}</div>
               </div>
-              <div className="muted small">
-                {d.isRest
-                  ? t('domain.restDay')
-                  : t('common.exerciseCount', { count: d.items.length })}
-              </div>
+              {(!d.isRest || d.title.trim() !== '') && (
+                <div className="muted small">
+                  {d.isRest
+                    ? t('domain.restDay')
+                    : t('common.exerciseCount', { count: d.items.length })}
+                </div>
+              )}
             </Link>
           ))}
         </div>

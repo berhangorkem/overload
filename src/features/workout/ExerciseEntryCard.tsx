@@ -43,7 +43,7 @@ export function ExerciseEntryCard(p: {
         <div className={styles.name}>{p.name}</div>
         <button
           type="button"
-          className="btn btn-icon btn-ghost"
+          className={`btn btn-icon btn-ghost ${styles.menuBtn}`}
           aria-label={t('workout.menu.label')}
           onClick={() => setMenuOpen(true)}
         >
