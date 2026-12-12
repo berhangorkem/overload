@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelIndices, linearScale, nearestIndex, niceStep, niceTicks, yDomain } from './chartScale';
+import { dedupeLabels, labelIndices, linearScale, nearestPoint2D, nearestIndex, niceStep, niceTicks, yDomain } from './chartScale';
 
 describe('niceStep', () => {
   it('rounds up to nice values', () => {
@@ -89,5 +89,29 @@ describe('labelIndices', () => {
     expect(labelIndices(1)).toEqual([0]);
     expect(labelIndices(2)).toEqual([0, 1]);
     expect(labelIndices(3)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('dedupeLabels', () => {
+  it('drops repeated label text', () => {
+    expect(dedupeLabels([0, 1, 2], ['12 Ara', '12 Ara', '14 Ara'], [0, 0, 100], 40)).toEqual([0, 2]);
+  });
+  it('drops labels that would overlap', () => {
+    expect(dedupeLabels([0, 1, 2], ['a', 'b', 'c'], [0, 10, 100], 40)).toEqual([0, 2]);
+  });
+  it('keeps well-spaced distinct labels', () => {
+    expect(dedupeLabels([0, 1], ['a', 'b'], [0, 100], 40)).toEqual([0, 1]);
+  });
+});
+
+describe('nearestPoint2D', () => {
+  it('distinguishes points sharing the same x by y', () => {
+    const px = [50, 50];
+    const py = [150, 40];
+    expect(nearestPoint2D(px, py, 50, 45)).toBe(1);
+    expect(nearestPoint2D(px, py, 52, 140)).toBe(0);
+  });
+  it('empty', () => {
+    expect(nearestPoint2D([], [], 0, 0)).toBe(-1);
   });
 });

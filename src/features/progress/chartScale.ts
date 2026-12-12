@@ -80,3 +80,31 @@ export function labelIndices(n: number, max = 4): number[] {
   }
   return out;
 }
+
+/**
+ * Filters candidate label indices so no two kept labels repeat the same text or sit closer than
+ * `minGap` px. Candidates are visited in order; the first of each colliding run wins.
+ */
+export function dedupeLabels(indices: number[], labels: string[], px: number[], minGap: number): number[] {
+  const out: number[] = [];
+  for (const i of indices) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && (labels[i] === labels[prev] || Math.abs(px[i] - px[prev]) < minGap)) continue;
+    out.push(i);
+  }
+  return out;
+}
+
+/** Index of the point with the smallest 2D distance to (x, y); -1 when empty. Ties pick the first. */
+export function nearestPoint2D(px: number[], py: number[], x: number, y: number): number {
+  let best = -1;
+  let bestD = Infinity;
+  for (let i = 0; i < px.length; i++) {
+    const d = (px[i] - x) ** 2 + (py[i] - y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { labelIndices, linearScale, nearestIndex, yDomain } from './chartScale';
+import { dedupeLabels, labelIndices, linearScale, nearestPoint2D, yDomain } from './chartScale';
 import styles from './progress.module.css';
 
 export interface ChartPoint {
@@ -59,8 +59,7 @@ export function LineChart(p: {
 
   const handlePointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const best = nearestIndex(geom.px, x);
+    const best = nearestPoint2D(geom.px, geom.py, e.clientX - rect.left, e.clientY - rect.top);
     if (best < 0) return;
     setSelected(best);
   };
@@ -68,7 +67,12 @@ export function LineChart(p: {
   const polyline = geom.px.map((x, i) => `${x},${geom.py[i]}`).join(' ');
   const last = pts.length - 1;
   const sel = selected !== null && selected < pts.length ? selected : null;
-  const labelIdx = labelIndices(pts.length, 4);
+  const labelIdx = dedupeLabels(
+    labelIndices(pts.length, 4),
+    pts.map((q) => p.formatX(q.x)),
+    geom.px,
+    56,
+  );
   const tipX = sel !== null ? geom.px[sel] : 0;
   const tipLeft = Math.min(Math.max(tipX, 90), Math.max(90, width - 90));
 
