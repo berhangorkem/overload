@@ -1503,3 +1503,34 @@ All intensity values are `''`. No migration for existing installs is needed (app
 - B: commit NumberStepper drafts and flush debounces on `visibilitychange`→hidden and `pagehide` (M3); when editing a completed session, last-time values only from sessions dated before it (minor 3); `-0` normalised (minor 4).
 - C: "last backup" shown in local date (minor 1).
 - D: ref-counted body scroll lock in BottomSheet (M2); register the service worker in `main.tsx` outside React via `virtual:pwa-register`, error/boot screens call `updateSW(true)` if an update waits else navigate to `#/today` and reload (M4); ErrorBoundary/BootError show `repoErrorText`/generic text, never raw `error.message` (minor 5).
+
+---
+
+## 10. v1.2 changes (user feedback) — overrides earlier sections where they conflict
+
+### 10.1 Today = only today's workout (B)
+- Remove the 7-day chip row. Today shows **only today's program day** (by the device date, re-evaluated on `visibilitychange`): header with weekday + day title, the exercise list (icon, name, target "2 × 6–8", last-time line, progression badge), and a primary "Antrenmanı Başlat" that starts today's plan automatically.
+- Secondary actions under it: **"Başka günün planı"** / "Another day's plan" opens a sheet listing the 5 program days (title + exercise count) → starts that day's plan; **"Sıfırdan başla"** / "Start from scratch" starts an empty session (`startSession(null)`), where the user adds exercises.
+- Rest day: EmptyState "Bugün dinlenme günü" + the same two secondary actions.
+- In-progress session card behavior unchanged.
+
+### 10.2 Rest timer → simple count-up stopwatch (B, C)
+- No configurable rest duration. Marking a set done (✓) starts/restarts a **count-up timer** ("Dinlenme 1:23" / "Rest 1:23") in the fixed bar above the nav, showing time since the last completed set. Buttons: reset/stop only (no −15/+15, no beep, no vibration). Computed from an absolute start timestamp persisted per session (survives lock/reload). It disappears when the session is finished.
+- Settings: **remove the whole "Antrenman" section** (weight increment and rest time). `Settings.restSeconds` and `weightIncrementKg` stay in the type with their defaults (progression hint keeps using 2.5 kg); they are just not shown.
+
+### 10.3 Exercise rename (A)
+- `dumbbell-curl` display name "Dumbbell Curl" → **"Preacher Curl"** (seated, upper arms on an inclined pad). "Incline Dumbbell Curl" (on an incline bench, arms hanging) stays and stays first on Tuesday. Ids unchanged.
+
+### 10.4 Progress grouped (C)
+- ProgressScreen: SegmentedControl **"Günler" / "Bölgeler"** ("Days" / "Muscles"), remembered in localStorage.
+  - Days: one section per non-rest program day in weekday order (header: weekday + day title), exercises in **program order**; an exercise in several days appears under each. Exercises with history but in no program day go to a final "Diğer" / "Other" section.
+  - Muscles: one section per MuscleGroup (fixed order chest, shoulders, back, biceps, triceps, legs, abs, other), exercises alphabetical; never-logged exercises shown muted.
+  - Each row: icon, name, last top set ("Son: 82,5 kg × 6 · 3 Ara"), and a small trend arrow vs the previous session (↑ / → / ↓ by top-set weight).
+- Search stays and filters across sections.
+
+### 10.5 History by week (C, B)
+- HistoryScreen groups sessions by **ISO week (Mon–Sun)**, newest first. Each week card: date range ("8–14 Ara"), a row of the 5 program days (Pzt Sal Çar Cum Cmt) marked done ✓ / missed (–) / upcoming (for the current week), and "3/5 antrenman" adherence; below, the week's sessions (weekday, title, duration, sets count). Tap a session → detail.
+- **Remove total volume (kg)** from history rows, session detail stats and the finish sheet (B). Stats show duration, exercises, sets.
+
+### 10.6 Icons redo (icon design agent; owns `src/features/exercises/ExerciseIcon.tsx` only)
+- The current muscle-group icons look poor. Redesign them as a coherent, recognizable set (consistent stroke width, 24×24 grid, rounded caps, currentColor), legible at 20–28px on the dark theme. Same exported signature.
