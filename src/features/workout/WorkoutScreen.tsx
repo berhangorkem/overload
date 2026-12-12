@@ -164,7 +164,7 @@ export function WorkoutScreen(): React.JSX.Element {
   const [addOpen, setAddOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const rest = useRestTimer(sessionId, settings?.restSeconds ?? 120);
+  const rest = useRestTimer(sessionId);
 
   useEffect(() => {
     if (session && currentId === null) setCurrentId(firstOpenEntryId(session.entries));
@@ -225,6 +225,7 @@ export function WorkoutScreen(): React.JSX.Element {
       setSession(withNote);
       await repo.saveSession(withNote);
       const done = await repo.finishSession(session.id);
+      rest.stop();
 
       const records: PersonalRecord[] = [];
       for (const exerciseId of new Set(done.entries.map((e) => e.exerciseId))) {

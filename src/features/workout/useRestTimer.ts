@@ -1,42 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  REST_HIDE_AFTER_MS,
   REST_STORAGE_PREFIX,
-  adjustRestEnd,
-  isRestRestorable,
-  restSecondsLeft,
+  elapsedSeconds,
+  isStopwatchRestorable,
 } from './workoutHelpers';
 
-function readEnd(sessionId: string): number | null {
+function readStart(sessionId: string): number | null {
   try {
     const raw = localStorage.getItem(REST_STORAGE_PREFIX + sessionId);
     if (!raw) return null;
     const n = Number(raw);
-    return isRestRestorable(n, Date.now()) ? n : null;
+    return isStopwatchRestorable(n, Date.now()) ? n : null;
   } catch {
     return null;
   }
 }
-function writeEnd(sessionId: string, end: number | null): void {
+function writeStart(sessionId: string, start: number | null): void {
   try {
-    if (end === null) localStorage.removeItem(REST_STORAGE_PREFIX + sessionId);
-    else localStorage.setItem(REST_STORAGE_PREFIX + sessionId, String(end));
-  } catch {
-    /* ignore */
-  }
-}
-
-function beep(ctx: AudioContext | null): void {
-  if (!ctx) return;
-  try {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.value = 0.15;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.25);
+    if (start === null) localStorage.removeItem(REST_STORAGE_PREFIX + sessionId);
+    else localStorage.setItem(REST_STORAGE_PREFIX + sessionId, String(start));
   } catch {
     /* ignore */
   }
@@ -44,86 +26,46 @@ function beep(ctx: AudioContext | null): void {
 
 export interface RestTimer {
   active: boolean;
-  secondsLeft: number;
-  expired: boolean;
+  seconds: number;
+  /** Start (or restart from 0) counting since now. */
   start: () => void;
-  add: (deltaSec: number) => void;
-  skip: () => void;
+  /** Hide the stopwatch. */
+  stop: () => void;
 }
 
-/** Rest countdown driven by an absolute end timestamp persisted per session. */
-export function useRestTimer(sessionId: string, defaultSeconds: number): RestTimer {
-  const [endAt, setEndAt] = useState<number | null>(() => readEnd(sessionId));
+/** Count-up stopwatch since the last completed set; absolute start persisted per session. */
+export function useRestTimer(sessionId: string): RestTimer {
+  const [startAt, setStartAt] = useState<number | null>(() => readStart(sessionId));
   const [now, setNow] = useState(() => Date.now());
-  const firedFor = useRef<number | null>(null);
-  const audio = useRef<AudioContext | null>(null);
 
   const set = useCallback(
-    (end: number | null) => {
-      setEndAt(end);
-      writeEnd(sessionId, end);
+    (v: number | null) => {
+      setStartAt(v);
+      writeStart(sessionId, v);
       setNow(Date.now());
     },
     [sessionId],
   );
 
-  const start = useCallback(() => {
-    try {
-      const Ctor =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (Ctor && !audio.current) audio.current = new Ctor();
-      void audio.current?.resume();
-    } catch {
-      /* ignore */
-    }
-    firedFor.current = null;
-    set(Date.now() + defaultSeconds * 1000);
-  }, [defaultSeconds, set]);
-
-  const add = useCallback(
-    (deltaSec: number) => {
-      if (endAt === null) return;
-      firedFor.current = null;
-      set(adjustRestEnd(endAt, deltaSec, Date.now()));
-    },
-    [endAt, set],
-  );
-
-  const skip = useCallback(() => set(null), [set]);
+  const start = useCallback(() => set(Date.now()), [set]);
+  const stop = useCallback(() => set(null), [set]);
 
   useEffect(() => {
-    if (endAt === null) return;
-    const tick = (): void => {
-      const n = Date.now();
-      setNow(n);
-      if (n >= endAt && firedFor.current !== endAt) {
-        firedFor.current = endAt;
-        try {
-          navigator.vibrate?.([200, 100, 200]);
-        } catch {
-          /* ignore */
-        }
-        beep(audio.current);
-      }
-      if (n >= endAt + REST_HIDE_AFTER_MS) set(null);
-    };
+    if (startAt === null) return;
+    const tick = (): void => setNow(Date.now());
     tick();
-    const id = setInterval(tick, 250);
+    const id = setInterval(tick, 500);
     document.addEventListener('visibilitychange', tick);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [endAt, set]);
+  }, [startAt]);
 
-  const secondsLeft = endAt === null ? 0 : restSecondsLeft(endAt, now);
   return {
-    active: endAt !== null,
-    secondsLeft,
-    expired: endAt !== null && now >= endAt,
+    active: startAt !== null,
+    seconds: startAt === null ? 0 : elapsedSeconds(startAt, now),
     start,
-    add,
-    skip,
+    stop,
   };
 }

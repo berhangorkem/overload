@@ -3,7 +3,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet';
 import type { WorkoutSession } from '../../data';
 import { finalizeSession } from '../../domain/sessionOps';
 import { sessionStats } from '../../domain/calc';
-import { formatDuration, formatNumber } from '../../domain/format';
+import { formatDuration } from '../../domain/format';
 import { useT } from '../../i18n';
 import { hasUndoneSetsWithValues } from './workoutHelpers';
 import styles from './workout.module.css';
@@ -27,7 +27,6 @@ export function FinishSheet(p: {
   const parts = [
     t('common.exerciseCount', { count: stats.exerciseCount }),
     t('common.setCount', { count: stats.setCount }),
-    t('common.volumeKg', { value: formatNumber(stats.volumeKg, locale) }),
   ];
   if (stats.durationMin !== null) parts.push(formatDuration(stats.durationMin, locale));
 

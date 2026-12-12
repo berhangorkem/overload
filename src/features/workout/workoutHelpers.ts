@@ -115,18 +115,15 @@ export function lastBefore(
     : undefined;
 }
 
-// ---------- rest timer math ----------
+// ---------- rest stopwatch math (count-up since last completed set) ----------
 
 export const REST_STORAGE_PREFIX = 'overload.rest.';
-export const REST_HIDE_AFTER_MS = 5000;
+/** A persisted start older than this is considered stale and ignored. */
+export const REST_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
-export function restRemainingMs(endAt: number, now: number): number {
-  return endAt - now;
-}
-
-/** Seconds shown on the clock: rounds up, never negative. */
-export function restSecondsLeft(endAt: number, now: number): number {
-  return Math.max(0, Math.ceil((endAt - now) / 1000));
+/** Whole seconds elapsed since `startAt` (never negative). */
+export function elapsedSeconds(startAt: number, now: number): number {
+  return Math.max(0, Math.floor((now - startAt) / 1000));
 }
 
 export function formatClock(totalSeconds: number): string {
@@ -136,12 +133,7 @@ export function formatClock(totalSeconds: number): string {
   return `${mm}:${String(ss).padStart(2, '0')}`;
 }
 
-/** Shift the end timestamp by ±seconds; if already expired, shift from `now`. */
-export function adjustRestEnd(endAt: number, deltaSec: number, now: number): number {
-  return Math.max(now, endAt > now ? endAt + deltaSec * 1000 : now + deltaSec * 1000);
-}
-
-/** A persisted end timestamp is worth restoring while it is not long expired. */
-export function isRestRestorable(endAt: number, now: number): boolean {
-  return Number.isFinite(endAt) && now - endAt < REST_HIDE_AFTER_MS;
+/** A persisted start timestamp is restored unless invalid, in the future, or stale. */
+export function isStopwatchRestorable(startAt: number, now: number): boolean {
+  return Number.isFinite(startAt) && startAt <= now + 1000 && now - startAt < REST_MAX_AGE_MS;
 }

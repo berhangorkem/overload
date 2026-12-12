@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionEntry, SetLog } from '../../data/types';
 import {
-  adjustRestEnd,
   elapsedMinutes,
+  elapsedSeconds,
   entryState,
   firstOpenEntryId,
   formatClock,
-  isRestRestorable,
+  isStopwatchRestorable,
   lastBefore,
   neighbourAfterRemoval,
-  restSecondsLeft,
   formatTarget,
   hasUndoneSetsWithValues,
   nextPrefillSetId,
@@ -138,28 +137,22 @@ describe('lastBefore', () => {
   });
 });
 
-describe('rest timer math', () => {
-  it('seconds left rounds up and floors at 0', () => {
-    expect(restSecondsLeft(10_000, 0)).toBe(10);
-    expect(restSecondsLeft(10_000, 500)).toBe(10);
-    expect(restSecondsLeft(10_000, 9_001)).toBe(1);
-    expect(restSecondsLeft(10_000, 20_000)).toBe(0);
+describe('rest stopwatch math', () => {
+  it('elapsedSeconds floors and never goes negative', () => {
+    expect(elapsedSeconds(0, 0)).toBe(0);
+    expect(elapsedSeconds(0, 83_900)).toBe(83);
+    expect(elapsedSeconds(10_000, 5_000)).toBe(0);
   });
   it('formatClock', () => {
-    expect(formatClock(125)).toBe('2:05');
+    expect(formatClock(83)).toBe('1:23');
     expect(formatClock(0)).toBe('0:00');
     expect(formatClock(-3)).toBe('0:00');
+    expect(formatClock(3605)).toBe('60:05');
   });
-  it('adjustRestEnd', () => {
-    expect(adjustRestEnd(100_000, 15, 0)).toBe(115_000);
-    expect(adjustRestEnd(100_000, -15, 0)).toBe(85_000);
-    expect(adjustRestEnd(10_000, -15, 9_000)).toBe(9_000);
-    expect(adjustRestEnd(1_000, 15, 5_000)).toBe(20_000);
-  });
-  it('isRestRestorable', () => {
-    expect(isRestRestorable(10_000, 5_000)).toBe(true);
-    expect(isRestRestorable(10_000, 12_000)).toBe(true);
-    expect(isRestRestorable(10_000, 20_000)).toBe(false);
-    expect(isRestRestorable(NaN, 0)).toBe(false);
+  it('isStopwatchRestorable', () => {
+    expect(isStopwatchRestorable(1_000, 5_000)).toBe(true);
+    expect(isStopwatchRestorable(NaN, 5_000)).toBe(false);
+    expect(isStopwatchRestorable(100_000, 5_000)).toBe(false);
+    expect(isStopwatchRestorable(0, 7 * 60 * 60 * 1000)).toBe(false);
   });
 });

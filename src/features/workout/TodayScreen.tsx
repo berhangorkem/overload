@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BottomSheet } from '../../components/ui/BottomSheet';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { toast } from '../../components/ui/toast';
-import { DAY_KEYS, useRepoQuery, useRepository } from '../../data';
+import { useRepoQuery, useRepository } from '../../data';
 import type { DayKey, Exercise, LastPerformance } from '../../data';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { progressionHint } from '../../domain/calc';
@@ -34,17 +35,14 @@ export function TodayScreen(): React.JSX.Element {
   const exercises = useRepoQuery((r) => r.listExercises(), []);
   const settings = useRepoQuery((r) => r.getSettings(), []);
 
-  const picked = useRef(false);
   useEffect(() => {
     const onVis = (): void => {
-      if (document.visibilityState === 'visible' && !picked.current) {
-        setSelected(dayKeyForDate(new Date()));
-      }
+      if (document.visibilityState === 'visible') setSelected(dayKeyForDate(new Date()));
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
-  const todayKey = dayKeyForDate(new Date());
+  const [otherOpen, setOtherOpen] = useState(false);
 
   const day = program.data?.find((d) => d.id === selected);
   const items = useMemo(() => (day && !day.isRest ? day.items : []), [day]);
@@ -140,29 +138,6 @@ export function TodayScreen(): React.JSX.Element {
         subtitle={day ? dayTitle(day, locale) : undefined}
       />
       <div className="screen stack">
-        <div className={styles.dayChips} role="group" aria-label={t('today.days.aria')}>
-          {DAY_KEYS.map((k) => {
-            const rest = program.data?.find((d) => d.id === k)?.isRest ?? false;
-            return (
-              <button
-                key={k}
-                type="button"
-                className={`chip ${styles.dayChip} ${k === selected ? 'chip-active' : ''} ${
-                  rest && k !== selected ? styles.dayRest : ''
-                } ${k === todayKey ? styles.dayToday : ''}`}
-                aria-pressed={k === selected}
-                aria-current={k === todayKey ? 'date' : undefined}
-                onClick={() => {
-                  picked.current = true;
-                  setSelected(k);
-                }}
-              >
-                {dayLabel(k, 'short', locale)}
-              </button>
-            );
-          })}
-        </div>
-
         {day?.isRest ? (
           <EmptyState title={t('today.rest.title')} description={t('today.rest.description')} />
         ) : items.length === 0 ? (
@@ -217,12 +192,46 @@ export function TodayScreen(): React.JSX.Element {
             type="button"
             className="btn btn-secondary btn-block"
             disabled={busy}
+            onClick={() => setOtherOpen(true)}
+          >
+            {t('today.otherDay')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-block"
+            disabled={busy}
             onClick={() => void start(null)}
           >
-            {t('today.free')}
+            {t('today.scratch')}
           </button>
         </div>
       </div>
+      <BottomSheet open={otherOpen} title={t('today.otherDay')} onClose={() => setOtherOpen(false)}>
+        <div className={styles.sheetList}>
+          {(program.data ?? [])
+            .filter((d) => !d.isRest)
+            .map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className="btn btn-secondary btn-block"
+                style={{ justifyContent: 'space-between', textAlign: 'left' }}
+                disabled={busy}
+                onClick={() => {
+                  setOtherOpen(false);
+                  void start(d.id);
+                }}
+              >
+                <span>
+                  {dayLabel(d.id, 'long', locale)} · {dayTitle(d, locale)}
+                </span>
+                <span className="muted small">
+                  {t('common.exerciseCount', { count: d.items.length })}
+                </span>
+              </button>
+            ))}
+        </div>
+      </BottomSheet>
     </div>
   );
 }
