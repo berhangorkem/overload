@@ -1,3 +1,27 @@
 import type { Messages } from '../messages';
 import type { program as tr } from '../tr/program';
-export const program: Messages<typeof tr> = {};
+export const program: Messages<typeof tr> = {
+  'program.title': 'Program',
+  'program.day.titleLabel': 'Day title',
+  'program.day.titlePlaceholder': 'Title (optional)',
+  'program.rest.toggle': 'Rest day',
+  'program.rest.confirmTitle': 'Make this a rest day?',
+  'program.rest.confirmMessage': 'Exercises are kept but hidden.',
+  'program.empty': 'No exercises for this day.',
+  'program.restHidden': 'Exercises are hidden because this is a rest day.',
+  'program.addExercise': '+ Add exercise',
+  'program.pick.title': 'Add exercise',
+  'program.moveUp': 'Move up',
+  'program.moveDown': 'Move down',
+  'program.footer': 'These changes do not affect past workouts.',
+  'program.editor.title': 'Edit exercise',
+  'program.editor.sets': 'Sets',
+  'program.editor.reps': 'Rep range',
+  'program.editor.repMin': 'Min',
+  'program.editor.repMax': 'Max',
+  'program.editor.intensity': 'Intensity',
+  'program.editor.clearIntensity': 'Clear intensity',
+  'program.editor.note': 'Note',
+  'program.editor.remove': 'Remove from program',
+  'program.editor.removeTitle': 'Remove this exercise from the program?',
+};

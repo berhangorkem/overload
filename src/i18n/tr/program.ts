@@ -1,2 +1,26 @@
 import type { Message } from '../messages';
-export const program = {} as const satisfies Record<`program.${string}`, Message>;
+export const program = {
+  'program.title': 'Program',
+  'program.day.titleLabel': 'Gün başlığı',
+  'program.day.titlePlaceholder': 'Başlık (isteğe bağlı)',
+  'program.rest.toggle': 'Dinlenme günü',
+  'program.rest.confirmTitle': 'Dinlenme günü yapılsın mı?',
+  'program.rest.confirmMessage': 'Egzersizler saklanır ama gizlenir.',
+  'program.empty': 'Bu günde egzersiz yok.',
+  'program.restHidden': 'Dinlenme günü olduğu için egzersizler gizlendi.',
+  'program.addExercise': '+ Egzersiz ekle',
+  'program.pick.title': 'Egzersiz ekle',
+  'program.moveUp': 'Yukarı taşı',
+  'program.moveDown': 'Aşağı taşı',
+  'program.footer': 'Bu değişiklikler geçmiş antrenmanları etkilemez.',
+  'program.editor.title': 'Egzersizi düzenle',
+  'program.editor.sets': 'Set sayısı',
+  'program.editor.reps': 'Tekrar aralığı',
+  'program.editor.repMin': 'Min',
+  'program.editor.repMax': 'Maks',
+  'program.editor.intensity': 'Yoğunluk',
+  'program.editor.clearIntensity': 'Yoğunluğu temizle',
+  'program.editor.note': 'Not',
+  'program.editor.remove': 'Programdan kaldır',
+  'program.editor.removeTitle': 'Egzersiz programdan kaldırılsın mı?',
+} as const satisfies Record<`program.${string}`, Message>;

@@ -1,3 +1,205 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { toast } from '../../components/ui/toast';
+import { DAY_KEYS, useRepoQuery, useRepository } from '../../data';
+import type { DayKey, LastPerformance } from '../../data';
+import { progressionHint } from '../../domain/calc';
+import { dayKeyForDate, dayLabel } from '../../domain/dates';
+import {
+  dayTitle,
+  formatDateShort,
+  formatKg,
+  formatSets,
+  formatTime,
+  sessionTitle,
+} from '../../domain/format';
+import { repoErrorText, useT } from '../../i18n';
+import { formatTarget } from './workoutHelpers';
+import styles from './workout.module.css';
+
 export function TodayScreen(): React.JSX.Element {
-  return <h1>TodayScreen</h1>;
+  const { t, locale } = useT();
+  const repo = useRepository();
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState<DayKey>(() => dayKeyForDate(new Date()));
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const active = useRepoQuery((r) => r.getActiveSession(), []);
+  const program = useRepoQuery((r) => r.getProgram(), []);
+  const exercises = useRepoQuery((r) => r.listExercises(), []);
+  const settings = useRepoQuery((r) => r.getSettings(), []);
+
+  const day = program.data?.find((d) => d.id === selected);
+  const items = useMemo(() => (day && !day.isRest ? day.items : []), [day]);
+  const idsKey = items.map((i) => i.exerciseId).join(',');
+  const lasts = useRepoQuery(
+    (r) => (items.length ? r.getLastPerformances(items.map((i) => i.exerciseId)) : Promise.resolve<Record<string, LastPerformance | undefined>>({})),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [idsKey],
+  );
+
+  const nameOf = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of exercises.data ?? []) m.set(e.id, e.name);
+    return m;
+  }, [exercises.data]);
+
+  const start = async (dayKey: DayKey | null): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const s = await repo.startSession(dayKey);
+      navigate(`/workout/${s.id}`);
+    } catch (e) {
+      setBusy(false);
+      toast(repoErrorText(t, e), { kind: 'error' });
+    }
+  };
+
+  const discard = async (id: string): Promise<void> => {
+    setConfirmDiscard(false);
+    try {
+      await repo.deleteSession(id);
+    } catch (e) {
+      toast(repoErrorText(t, e), { kind: 'error' });
+    }
+  };
+
+  const activeSession = active.data;
+  if (active.loading && active.data === undefined) {
+    return (
+      <div>
+        <PageHeader title={t('nav.today')} />
+      </div>
+    );
+  }
+
+  if (activeSession) {
+    return (
+      <div>
+        <PageHeader title={t('nav.today')} />
+        <div className="screen stack">
+          <section className="card stack" style={{ padding: 'var(--space-4)' }}>
+            <div className="muted small">{t('today.inProgress.title')}</div>
+            <div style={{ fontWeight: 700, fontSize: 20 }}>{sessionTitle(activeSession, locale)}</div>
+            <div className="muted">
+              {t('today.inProgress.started', { time: formatTime(activeSession.startedAt, locale) })}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              onClick={() => navigate(`/workout/${activeSession.id}`)}
+            >
+              {t('today.inProgress.resume')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-block"
+              onClick={() => setConfirmDiscard(true)}
+            >
+              {t('today.inProgress.discard')}
+            </button>
+          </section>
+        </div>
+        <ConfirmSheet
+          open={confirmDiscard}
+          title={t('today.discard.title')}
+          message={t('today.discard.message')}
+          confirmLabel={t('common.delete')}
+          destructive
+          onConfirm={() => void discard(activeSession.id)}
+          onCancel={() => setConfirmDiscard(false)}
+        />
+      </div>
+    );
+  }
+
+  const increment = settings.data?.weightIncrementKg ?? 2.5;
+
+  return (
+    <div>
+      <PageHeader
+        title={dayLabel(selected, 'long', locale)}
+        subtitle={day ? dayTitle(day, locale) : undefined}
+      />
+      <div className="screen stack">
+        <div className={styles.dayChips} role="group" aria-label={t('today.days.aria')}>
+          {DAY_KEYS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`chip ${styles.dayChip} ${k === selected ? 'chip-active' : ''}`}
+              aria-pressed={k === selected}
+              onClick={() => setSelected(k)}
+            >
+              {dayLabel(k, 'short', locale)}
+            </button>
+          ))}
+        </div>
+
+        {day?.isRest ? (
+          <EmptyState title={t('today.rest.title')} description={t('today.rest.description')} />
+        ) : items.length === 0 ? (
+          day && <div className="muted">{t('today.emptyDay')}</div>
+        ) : (
+          <div className="card" style={{ padding: 0 }}>
+            {items.map((item) => {
+              const last = lasts.data?.[item.exerciseId];
+              const hint = last
+                ? progressionHint(last.sets, item.targetSets, item.repMax, increment)
+                : null;
+              return (
+                <div key={item.id} className={styles.previewItem}>
+                  <div className={styles.grow}>
+                    <div className={styles.itemName}>
+                      {nameOf.get(item.exerciseId) ?? item.exerciseId}
+                    </div>
+                    <div className="muted small">{formatTarget(item)}</div>
+                    {last && last.sets.length > 0 && (
+                      <div className="muted small">
+                        {t('today.lastLine', {
+                          sets: formatSets(last.sets, locale),
+                          date: formatDateShort(last.date, locale),
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  {hint && (
+                    <span className="badge badge-accent">
+                      {t('today.hint', { kg: formatKg(hint.suggestedKg, locale) })}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className={styles.stickyBar}>
+          {!day?.isRest && (
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              disabled={busy || !day}
+              onClick={() => void start(selected)}
+            >
+              {t('today.start')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            disabled={busy}
+            onClick={() => void start(null)}
+          >
+            {t('today.free')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
