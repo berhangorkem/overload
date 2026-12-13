@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayKey, ProgramDay, WorkoutSession } from '../../data';
-import { groupByWeek, weekAdherence } from './weeks';
+import { groupByWeek, weekAdherence, weekRangeText } from './weeks';
 import { addDays, isoWeekStart } from '../../domain/dates';
 
 const ses = (id: string, date: string): WorkoutSession =>
@@ -29,16 +29,37 @@ describe('groupByWeek', () => {
   });
 });
 
+const plan = (id: string, date: string, dayKey: DayKey | null): WorkoutSession =>
+  ({ ...ses(id, date), dayKey }) as WorkoutSession;
+
 describe('weekAdherence', () => {
-  it('marks done, missed and upcoming', () => {
-    const week = groupByWeek([ses('a', '2026-12-07'), ses('b', '2026-12-09')])[0];
-    const r = weekAdherence(week, program, '2026-12-10');
-    expect(r.total).toBe(5);
+  it('counts plans by dayKey, not by calendar date', () => {
+    // Monday + Tuesday plans both trained on Sunday
+    const week = groupByWeek([plan('a', '2026-12-13', 'mon'), plan('b', '2026-12-13', 'tue')])[0];
+    const r = weekAdherence(week, program, '2026-12-13');
     expect(r.done).toBe(2);
-    expect(r.days.map((d) => d.status)).toEqual(['done', 'missed', 'done', 'upcoming', 'upcoming']);
+    expect(r.days.map((d) => d.status)).toEqual(['done', 'done', 'missed', 'missed', 'missed']);
   });
-  it('past week misses are missed', () => {
-    const week = groupByWeek([ses('a', '2026-12-07')])[0];
-    expect(weekAdherence(week, program, '2026-12-20').days.filter((d) => d.status === 'missed')).toHaveLength(4);
+  it('scratch sessions do not count', () => {
+    const week = groupByWeek([plan('a', '2026-12-07', null)])[0];
+    expect(weekAdherence(week, program, '2026-12-20').done).toBe(0);
+  });
+  it('upcoming for future days of the current week', () => {
+    const week = groupByWeek([plan('a', '2026-12-07', 'mon')])[0];
+    const r = weekAdherence(week, program, '2026-12-10');
+    expect(r.days.map((d) => d.status)).toEqual(['done', 'missed', 'missed', 'upcoming', 'upcoming']);
+  });
+});
+
+describe('weekRangeText', () => {
+  const tr = (d: string) => `${Number(d.slice(8))} ${d.slice(5, 7) === '12' ? 'Ara' : d.slice(5, 7) === '01' ? 'Oca' : 'Kas'}`;
+  const en = (d: string) => `${d.slice(5, 7) === '12' ? 'Dec' : d.slice(5, 7) === '01' ? 'Jan' : 'Nov'} ${Number(d.slice(8))}`;
+  it('same month', () => {
+    expect(weekRangeText('2026-12-07', tr)).toBe('7–13 Ara');
+    expect(weekRangeText('2026-12-07', en)).toBe('Dec 7–13');
+  });
+  it('cross month', () => {
+    expect(weekRangeText('2026-12-28', tr)).toBe('28 Ara – 3 Oca');
+    expect(weekRangeText('2026-12-28', en)).toBe('Dec 28 – Jan 3');
   });
 });

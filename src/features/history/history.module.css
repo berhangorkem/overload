@@ -16,3 +16,6 @@
 .adhMark { font-weight: 700; font-size: 16px; }
 .adh_done { color: var(--success); }
 .adh_missed { color: var(--danger); }
+
+.weekHead { justify-content: flex-start; align-items: center; }
+.rowTop { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
