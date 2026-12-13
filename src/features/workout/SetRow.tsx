@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { PerformedSet, SetLog } from '../../data/types';
 import { useT } from '../../i18n';
 import { NumberStepper } from './NumberStepper';
+import { resolveSetValues } from './workoutHelpers';
 import styles from './workout.module.css';
 
 export function SetRow(p: {
@@ -22,8 +23,12 @@ export function SetRow(p: {
       p.onUpdate({ done: false });
       return;
     }
-    const weightKg = set.weightKg ?? p.placeholder?.weightKg ?? null;
-    const reps = set.reps ?? p.placeholder?.reps ?? null;
+    // read what is typed right now: the draft may not have been committed yet (iOS keeps focus on tap)
+    const { weightKg, reps } = resolveSetValues(
+      { weight: weightRef.current?.value ?? '', reps: repsRef.current?.value ?? '' },
+      set,
+      p.placeholder,
+    );
     if (weightKg === null) {
       weightRef.current?.focus();
       return;

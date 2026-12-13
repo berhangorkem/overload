@@ -280,9 +280,22 @@ export function WorkoutScreen(): React.JSX.Element {
       />
       <div
         className="screen stack"
-        style={{ paddingInline: 8, paddingBottom: rest.active ? 96 : undefined }}
+        style={{ paddingInline: 8, paddingBottom: rest.active ? 88 : undefined }}
       >
-        {entries.length === 0 && <div className="muted">{t('workout.empty')}</div>}
+        {entries.length === 0 && (
+          <>
+            <div className="muted" style={{ textAlign: 'center', padding: '24px 0' }}>
+              {t('workout.empty')}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              onClick={() => setAddOpen(true)}
+            >
+              {t('workout.addExercise')}
+            </button>
+          </>
+        )}
         {entries.length > 0 && (
           <div className={styles.progressRow}>
             <div className={styles.progressText} aria-live="polite">
@@ -333,6 +346,8 @@ export function WorkoutScreen(): React.JSX.Element {
             />
           );
         })()}
+        {entries.length > 0 && (
+          <>
         <div className={styles.navRow}>
           <button
             type="button"
@@ -357,6 +372,8 @@ export function WorkoutScreen(): React.JSX.Element {
         <button type="button" className="btn btn-ghost btn-block" onClick={() => setAddOpen(true)}>
           {t('workout.addExercise')}
         </button>
+          </>
+        )}
         <RestBar timer={rest} />
       </div>
 

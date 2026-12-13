@@ -49,7 +49,7 @@ export const workout = {
   'workout.state.untouched': 'Başlanmadı',
   'workout.state.partial': 'Devam ediyor',
   'workout.state.done': 'Tamam',
-  'workout.rest.label': 'Dinlenme {time}',
+  'workout.rest.title': 'Dinlenme',
   'workout.rest.reset': 'Sıfırla',
   'workout.rest.stop': 'Durdur',
 } as const satisfies Record<`workout.${string}`, Message>;

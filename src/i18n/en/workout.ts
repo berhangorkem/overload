@@ -50,7 +50,7 @@ export const workout: Messages<typeof tr> = {
   'workout.state.untouched': 'Not started',
   'workout.state.partial': 'In progress',
   'workout.state.done': 'Done',
-  'workout.rest.label': 'Rest {time}',
+  'workout.rest.title': 'Rest',
   'workout.rest.reset': 'Reset',
   'workout.rest.stop': 'Stop',
 };

@@ -1,3 +1,4 @@
+import { parseDecimal } from '../../domain/format';
 import type {
   ExerciseHistoryPoint,
   LastPerformance,
@@ -136,4 +137,26 @@ export function formatClock(totalSeconds: number): string {
 /** A persisted start timestamp is restored unless invalid, in the future, or stale. */
 export function isStopwatchRestorable(startAt: number, now: number): boolean {
   return Number.isFinite(startAt) && startAt <= now + 1000 && now - startAt < REST_MAX_AGE_MS;
+}
+
+// ---------- ✓ value resolution ----------
+
+/**
+ * Values to log when ✓ is tapped. Priority per field: the text currently typed in the input
+ * (iOS does not blur an input when a button is tapped, so the draft may not be committed yet),
+ * then the committed value, then the last-time placeholder. Invalid / out-of-range drafts are ignored.
+ */
+export function resolveSetValues(
+  draft: { weight: string; reps: string },
+  set: Pick<SetLog, 'weightKg' | 'reps'>,
+  placeholder: PerformedSet | undefined,
+): { weightKg: number | null; reps: number | null } {
+  const w = draft.weight.trim() === '' ? null : parseDecimal(draft.weight);
+  const r = draft.reps.trim() === '' ? null : parseDecimal(draft.reps);
+  const weightKg = w !== null && w >= 0 ? round2(w) : null;
+  const reps = r !== null && Math.round(r) >= 1 ? Math.round(r) : null;
+  return {
+    weightKg: weightKg ?? set.weightKg ?? placeholder?.weightKg ?? null,
+    reps: reps ?? set.reps ?? placeholder?.reps ?? null,
+  };
 }

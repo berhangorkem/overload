@@ -9,12 +9,23 @@ export function RestBar(p: { timer: RestTimer }): React.JSX.Element | null {
   if (!timer.active) return null;
   return (
     <div className={styles.restBar} role="timer" aria-live="off">
-      <div className={styles.restClock}>{t('workout.rest.label', { time: formatClock(timer.seconds) })}</div>
-      <button type="button" className={styles.restBtn} onClick={timer.start}>
-        {t('workout.rest.reset')}
+      <span className={styles.restLabel}>{t('workout.rest.title')}</span>
+      <span className={styles.restClock}>{formatClock(timer.seconds)}</span>
+      <button
+        type="button"
+        className={styles.restBtn}
+        aria-label={t('workout.rest.reset')}
+        onClick={timer.start}
+      >
+        ↺
       </button>
-      <button type="button" className={styles.restBtn} onClick={timer.stop}>
-        {t('workout.rest.stop')}
+      <button
+        type="button"
+        className={styles.restBtn}
+        aria-label={t('workout.rest.stop')}
+        onClick={timer.stop}
+      >
+        ■
       </button>
     </div>
   );

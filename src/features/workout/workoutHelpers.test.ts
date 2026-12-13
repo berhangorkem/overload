@@ -13,6 +13,7 @@ import {
   hasUndoneSetsWithValues,
   nextPrefillSetId,
   placeholderFor,
+  resolveSetValues,
   stepValue,
   weightForNewSet,
 } from './workoutHelpers';
@@ -154,5 +155,34 @@ describe('rest stopwatch math', () => {
     expect(isStopwatchRestorable(NaN, 5_000)).toBe(false);
     expect(isStopwatchRestorable(100_000, 5_000)).toBe(false);
     expect(isStopwatchRestorable(0, 7 * 60 * 60 * 1000)).toBe(false);
+  });
+});
+
+describe('resolveSetValues', () => {
+  const ph = { weightKg: 82.5, reps: 6 };
+  const empty = { weightKg: null, reps: null };
+  it('typed drafts beat ghost placeholders', () => {
+    expect(resolveSetValues({ weight: '102,5', reps: '12' }, empty, ph)).toEqual({
+      weightKg: 102.5,
+      reps: 12,
+    });
+  });
+  it('falls back to committed value, then placeholder', () => {
+    expect(resolveSetValues({ weight: '', reps: '' }, { weightKg: 90, reps: 8 }, ph)).toEqual({
+      weightKg: 90,
+      reps: 8,
+    });
+    expect(resolveSetValues({ weight: '', reps: '' }, empty, ph)).toEqual({ weightKg: 82.5, reps: 6 });
+    expect(resolveSetValues({ weight: '', reps: '' }, empty, undefined)).toEqual({
+      weightKg: null,
+      reps: null,
+    });
+  });
+  it('draft overrides a stale committed value; invalid draft is ignored', () => {
+    expect(resolveSetValues({ weight: '100', reps: 'abc' }, { weightKg: 90, reps: 8 }, ph)).toEqual({
+      weightKg: 100,
+      reps: 8,
+    });
+    expect(resolveSetValues({ weight: '', reps: '0' }, empty, ph).reps).toBe(6);
   });
 });
