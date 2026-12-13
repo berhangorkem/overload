@@ -137,7 +137,7 @@ export function TodayScreen(): React.JSX.Element {
         title={dayLabel(selected, 'long', locale)}
         subtitle={day ? dayTitle(day, locale) : undefined}
       />
-      <div className="screen stack">
+      <div className="screen stack" style={{ paddingBottom: day?.isRest ? undefined : 96 }}>
         {day?.isRest ? (
           <EmptyState title={t('today.rest.title')} description={t('today.rest.description')} />
         ) : items.length === 0 ? (
@@ -177,17 +177,7 @@ export function TodayScreen(): React.JSX.Element {
           </div>
         )}
 
-        <div className={styles.stickyBar}>
-          {!day?.isRest && (
-            <button
-              type="button"
-              className="btn btn-primary btn-lg btn-block"
-              disabled={busy || !day}
-              onClick={() => void start(selected)}
-            >
-              {t('today.start')}
-            </button>
-          )}
+        <div className={styles.secondaryActions}>
           <button
             type="button"
             className="btn btn-secondary btn-block"
@@ -206,6 +196,18 @@ export function TodayScreen(): React.JSX.Element {
           </button>
         </div>
       </div>
+      {!day?.isRest && (
+        <div className={styles.footerBar}>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg btn-block"
+            disabled={busy || !day}
+            onClick={() => void start(selected)}
+          >
+            {t('today.start')}
+          </button>
+        </div>
+      )}
       <BottomSheet open={otherOpen} title={t('today.otherDay')} onClose={() => setOtherOpen(false)}>
         <div className={styles.sheetList}>
           {(program.data ?? [])

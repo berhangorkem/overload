@@ -140,14 +140,22 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.stickyBar {
-  position: sticky;
-  bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--space-2));
+.footerBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nav-height) + var(--safe-bottom));
+  z-index: 5;
+  padding: var(--space-2) max(var(--space-4), env(safe-area-inset-left));
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -8px 12px -4px var(--bg);
+}
+.secondaryActions {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-top: var(--space-2);
-  z-index: 5;
+  margin-top: var(--space-4);
 }
 .group {
   font-size: 13px;
