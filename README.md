@@ -1,49 +1,56 @@
 # Overload
 
-Kişisel antrenman takibi için telefona kurulabilen web uygulaması (PWA). / A personal workout tracker you can install on your phone (PWA).
+Telefona kurulabilen, kişisel antrenman takip uygulaması. Haftalık programını girer, antrenmanını set set kaydeder, ilerlemeni grafiklerle izlersin. Tüm veriler telefonunda kalır; hesap ya da sunucu yoktur.
 
-- Haftalık program (düzenlenebilir) / editable weekly program
-- Set / kilo / tekrar girişi, son seferki değerler hazır gelir / last-time values prefilled
-- Egzersiz bazında ilerleme grafikleri ve kişisel rekorlar / progress charts and PRs
-- Veriler telefonda saklanır (IndexedDB), JSON yedekleme / data lives on the device, JSON backup
-- Türkçe (varsayılan) ve English
+## Özellikler
 
-Teknik detaylar: [SPEC.md](SPEC.md)
+- **Bugün ekranı:** Sadece bugünün planını gösterir. İstersen başka bir günün planını seçebilir ya da sıfırdan boş bir antrenman başlatabilirsin.
+- **Antrenman akışı:** Hareketler tek tek, sırayla gelir. Sıra ekranından istediğin harekete atlayabilir, sırayı değiştirebilirsin. Her hareket için alternatif hareketler tanımlanabilir ve antrenman sırasında değiştirilebilir.
+- **Set girişi:** Kilo ve tekrarı artı/eksi düğmeleriyle ya da doğrudan yazarak girersin. Son seferki değerler hazır gelir.
+- **Ağırlık artırma önerisi:** Hedef tekrarı tamamladığın hareketlerde bir sonraki seferde denemen gereken kilo önerilir.
+- **Dinlenme kronometresi:** Bir seti tamamlayınca set arası süre saymaya başlar; ekran kilitlense bile doğru kalır.
+- **İlerleme:** Hareketler günlere ya da kas bölgelerine göre listelenir; her satırda son performans ve önceki antrenmana göre trend oku vardır. Hareket detayında grafikler (en ağır set, tahmini 1TM, hacim) ve kişisel rekorlar bulunur.
+- **Geçmiş:** Antrenmanlar hafta hafta gruplanır; her hafta için programı ne kadar takip ettiğini (ör. 4/5 antrenman) görürsün. Bir antrenmana dokunup ayrıntılarını açabilirsin.
+- **Düzenlenebilir program:** Günleri, hareketleri, set ve tekrar hedeflerini istediğin gibi değiştirebilirsin. Değişiklikler geçmiş antrenmanları etkilemez.
+- **Yedekleme:** Ayarlar'dan tüm verini JSON dosyası olarak dışa aktarır, tekrar içe aktarabilirsin.
+- **Türkçe ve English** arayüz.
+- **Çevrimdışı çalışır;** internet bağlantısı gerekmez.
 
-## Development
+## Telefona kurulum
 
-Node 22 LTS.
+Uygulama adresi: https://berhangorkem.github.io/overload/
+
+- **iPhone:** Safari'de adresi aç, Paylaş düğmesine dokun, ardından "Ana Ekrana Ekle"yi seç. Safari sekmesindeki veriler ana ekran uygulamasına taşınmaz; bu yüzden önce kur, sonra kullanmaya başla.
+- **Android:** Chrome'da adresi aç, menüden "Yükle" ya da "Ana ekrana ekle"yi seç.
+
+## Verilerin
+
+Tüm antrenman kayıtların yalnızca cihazında saklanır, hiçbir yere gönderilmez. Telefonu değiştirirsen ya da tarayıcı verilerini silersen kayıtlar kaybolabilir; bu yüzden Ayarlar'dan düzenli olarak yedek al. Uygulama, bir hafta yedek alınmadığında seni hatırlatır.
+
+## Geliştirme
+
+Node 22 gerekir.
 
 ```sh
 npm install
 npm run dev          # http://localhost:5173
-npm test -- --run    # unit tests
-npm run typecheck
-npm run build        # tsc + vite build -> dist/ (manifest, service worker, icons)
-npm run preview      # serve dist/
+npm test -- --run    # testler
+npm run build        # üretim derlemesi
 ```
 
-Preview under the production base path:
+Teknik ayrıntılar için [SPEC.md](SPEC.md) dosyasına bak. `main` dalına yapılan her push, GitHub Actions ile test edilip GitHub Pages'e yayınlanır.
 
-```sh
-BASE_PATH=/overload/ npm run build && BASE_PATH=/overload/ npm run preview
-# open http://localhost:4173/overload/
-```
+## Ekran görüntüleri
 
-Icons are generated from `public/icon.svg` (`npm run icons`) and the PNG/ICO outputs are committed.
-`VITE_REPO=memory npm run dev` runs with an in-memory repository (no IndexedDB).
-
-## Deploy (GitHub Pages)
-
-`.github/workflows/deploy.yml` tests, builds with `BASE_PATH=/overload/` and deploys on every push to `main`.
-
-One-time setup on GitHub: **Settings -> Pages -> Build and deployment -> Source: GitHub Actions**.
-The app is then served at `https://<username>.github.io/overload/`.
-
-If the repository is renamed, change `BASE_PATH` in the workflow (the only place).
-IndexedDB is stored per origin: pick the final URL once and keep it. Moving to another host starts with an empty database; use export/import to move data.
-
-## Backups
-
-All data lives in the browser on the device. Export a JSON backup from Settings regularly (the app reminds you after 7 days).
-On iPhone, install the app to the home screen **before** logging real workouts: Safari and the home screen app have separate storage.
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/today.png" width="220" alt="Bugün"><br>Bugünün planı</td>
+    <td align="center"><img src="docs/screenshots/workout.png" width="220" alt="Antrenman"><br>Antrenman ve dinlenme kronometresi</td>
+    <td align="center"><img src="docs/screenshots/progress.png" width="220" alt="İlerleme"><br>İlerleme ve trend okları</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/progress-chart.png" width="220" alt="Grafik"><br>Hareket grafiği ve rekorlar</td>
+    <td align="center"><img src="docs/screenshots/history.png" width="220" alt="Geçmiş"><br>Haftalık geçmiş ve program takibi</td>
+    <td align="center"><img src="docs/screenshots/program.png" width="220" alt="Program"><br>Program düzenleme</td>
+  </tr>
+</table>
