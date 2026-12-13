@@ -16,8 +16,8 @@ export const pwa = {
   'pwa.install.button': 'Yükle',
   'pwa.update.available': 'Yeni sürüm hazır',
   'pwa.update.button': 'Güncelle',
-  'pwa.backupReminder': 'Son yedeğin üzerinden 7 günden fazla geçti. Verilerini korumak için dışa aktar.',
-  'pwa.backupReminder.never': 'Henüz yedek almadın. Verilerini korumak için dışa aktar.',
+  'pwa.backupReminder': 'Son yedeğin üzerinden 7 günden fazla geçti.',
+  'pwa.backupReminder.never': 'Henüz yedek almadın.',
   'pwa.backupReminder.action': 'Yedekle',
   'pwa.backupReminder.dismiss': 'Gizle',
 } as const satisfies Record<`pwa.${string}`, Message>;

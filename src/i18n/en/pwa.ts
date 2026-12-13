@@ -17,8 +17,8 @@ export const pwa: Messages<typeof tr> = {
   'pwa.install.button': 'Install',
   'pwa.update.available': 'New version available',
   'pwa.update.button': 'Update',
-  'pwa.backupReminder': 'More than 7 days since your last backup. Export your data to keep it safe.',
-  'pwa.backupReminder.never': "You haven't backed up yet. Export your data to keep it safe.",
+  'pwa.backupReminder': 'Your last backup is over 7 days old.',
+  'pwa.backupReminder.never': "You haven't backed up yet.",
   'pwa.backupReminder.action': 'Back up',
   'pwa.backupReminder.dismiss': 'Dismiss',
 };

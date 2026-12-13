@@ -19,7 +19,7 @@ export function BackupReminder(): React.JSX.Element | null {
     return { lastExportAt: settings.lastExportAt, count: sessions.length, oldest };
   }, []);
 
-  if (!data || dismissed || data.count === 0 || pathname.startsWith('/settings')) return null;
+  if (!data || dismissed || data.count === 0 || pathname.startsWith('/settings') || pathname.startsWith('/workout')) return null;
   const last = data.lastExportAt ? Date.parse(data.lastExportAt) : NaN;
   const hasBackup = !Number.isNaN(last);
   let messageKey: 'pwa.backupReminder' | 'pwa.backupReminder.never';
