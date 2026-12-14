@@ -1,6 +1,6 @@
 import type { Equipment, Exercise } from '../../data';
 import { normalizeForSearch } from '../../domain/format';
-import { EQUIPMENT_LABEL, equipmentRank, exerciseLabel } from '../../domain/variants';
+import { EQUIPMENT, EQUIPMENT_LABEL, equipmentRank, exerciseLabel } from '../../domain/variants';
 
 /** Text the picker search runs against: name plus the (English) equipment label. */
 export function exerciseSearchText(ex: Pick<Exercise, 'name' | 'equipment'>): string {
@@ -94,10 +94,15 @@ export function buildPickerRows(
   return rows;
 }
 
-/** Equipment values (null = none) already used by an exercise with exactly this name. */
+/**
+ * Equipment options (null = none) that are NOT available for a new exercise with this name (server rule):
+ * an existing exercise with no equipment blocks every option; one with equipment also blocks "none".
+ */
 export function takenEquipmentForName(all: Exercise[], name: string): Set<Equipment | null> {
   const n = normalizeForSearch(name.trim());
   const out = new Set<Equipment | null>();
   for (const e of all) if (normalizeForSearch(e.name) === n) out.add(e.equipment ?? null);
+  if (out.has(null)) for (const eq of EQUIPMENT) out.add(eq);
+  else if (out.size > 0) out.add(null);
   return out;
 }

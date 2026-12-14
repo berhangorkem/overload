@@ -16,7 +16,7 @@ import {
 } from '../../domain/programOps';
 import { repoErrorText, useT } from '../../i18n';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
-import { ExerciseName } from '../exercises/ExerciseName';
+import { exerciseLabel } from '../../domain/variants';
 import { ExercisePicker } from '../exercises/ExercisePicker';
 import { useFlushOnHide } from '../workout/useFlushOnHide';
 import { formatTarget } from '../workout/workoutHelpers';
@@ -26,6 +26,15 @@ import { ProgramItemEditor } from './ProgramItemEditor';
 function isDayKey(x: string): x is DayKey {
   return (DAY_KEYS as readonly string[]).includes(x);
 }
+
+const nameClamp: React.CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 2,
+  overflowWrap: 'anywhere',
+};
 
 export function ProgramDayScreen(): React.JSX.Element {
   const { dayKey = '' } = useParams();
@@ -48,6 +57,11 @@ export function ProgramDayScreen(): React.JSX.Element {
     return m;
   }, [exercises]);
   const nameOf = { get: (id: string): string | undefined => exById.get(id)?.name };
+
+  const rowLabel = (id: string): { name: string; equipment: string | null } => {
+    const ex = exById.get(id);
+    return ex ? exerciseLabel(ex, exercises ?? []) : { name: id, equipment: null };
+  };
 
   const persist = useCallback(
     (next: ProgramDay): void => {
@@ -205,20 +219,16 @@ export function ProgramDayScreen(): React.JSX.Element {
                       exercise={exById.get(item.exerciseId)}
                       size={32}
                     />
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                      <ExerciseName
-                        exercise={exById.get(item.exerciseId)}
-                        all={exercises ?? []}
-                        fallback={item.exerciseId}
-                        ellipsis
-                      />
-                    </span>
+                    <span style={nameClamp}>{rowLabel(item.exerciseId).name}</span>
                   </span>
-                  <span className="muted small">{formatTarget(item)}</span>
+                  <span className="muted small">
+                    {[rowLabel(item.exerciseId).equipment, formatTarget(item)].filter(Boolean).join(' · ')}
+                  </span>
                 </button>
                 <button
                   type="button"
                   className="btn btn-icon btn-ghost"
+                  style={{ minWidth: 36, padding: 0 }}
                   aria-label={t('program.moveUp')}
                   disabled={i === 0}
                   onClick={() => apply((d) => moveProgramItem(d, item.id, -1))}
@@ -228,6 +238,7 @@ export function ProgramDayScreen(): React.JSX.Element {
                 <button
                   type="button"
                   className="btn btn-icon btn-ghost"
+                  style={{ minWidth: 36, padding: 0 }}
                   aria-label={t('program.moveDown')}
                   disabled={i === day.items.length - 1}
                   onClick={() => apply((d) => moveProgramItem(d, item.id, 1))}

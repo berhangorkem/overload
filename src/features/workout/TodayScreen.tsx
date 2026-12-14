@@ -8,7 +8,7 @@ import { toast } from '../../components/ui/toast';
 import { useRepoQuery, useRepository } from '../../data';
 import type { DayKey, Exercise, LastPerformance } from '../../data';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
-import { ExerciseName } from '../exercises/ExerciseName';
+import { exerciseLabel } from '../../domain/variants';
 import { progressionHint } from '../../domain/calc';
 import { dayKeyForDate, dayLabel } from '../../domain/dates';
 import {
@@ -59,6 +59,10 @@ export function TodayScreen(): React.JSX.Element {
     for (const e of exercises.data ?? []) m.set(e.id, e);
     return m;
   }, [exercises.data]);
+  const rowLabel = (id: string): { name: string; equipment: string | null } => {
+    const ex = exById.get(id);
+    return ex ? exerciseLabel(ex, exercises.data ?? []) : { name: '', equipment: null };
+  };
 
   const start = async (dayKey: DayKey | null): Promise<void> => {
     if (busy) return;
@@ -159,11 +163,22 @@ export function TodayScreen(): React.JSX.Element {
                         exercise={exById.get(item.exerciseId)}
                         size={32}
                       />
-                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                        <ExerciseName exercise={exById.get(item.exerciseId)} all={exercises.data ?? []} ellipsis />
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          display: '-webkit-box',
+                          WebkitBoxOrient: 'vertical',
+                          WebkitLineClamp: 2,
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {rowLabel(item.exerciseId).name}
                       </span>
                     </div>
-                    <div className="muted small">{formatTarget(item)}</div>
+                    <div className="muted small">
+                      {[rowLabel(item.exerciseId).equipment, formatTarget(item)].filter(Boolean).join(' · ')}
+                    </div>
                     {last && last.sets.length > 0 && (
                       <div className="muted small">
                         {t('today.lastLine', {

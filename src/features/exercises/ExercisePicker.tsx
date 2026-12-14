@@ -25,20 +25,24 @@ const GROUP_ORDER: readonly MuscleGroup[] = [
 export function ExercisePicker(p: {
   open: boolean;
   title: string;
+  /** already in the workout: variants show disabled with the "already in workout" reason, plain rows are hidden */
   excludeIds?: string[];
+  /** never offered (e.g. the exercise itself, its variants, existing alternatives): hidden entirely */
+  hideIds?: string[];
   onPick: (exercise: Exercise) => void;
   onClose: () => void;
 }): React.JSX.Element | null {
   if (!p.open) return null;
   return (
     <BottomSheet open={p.open} title={p.title} onClose={p.onClose}>
-      <PickerBody excludeIds={p.excludeIds} onPick={p.onPick} />
+      <PickerBody excludeIds={p.excludeIds} hideIds={p.hideIds} onPick={p.onPick} />
     </BottomSheet>
   );
 }
 
 function PickerBody(p: {
   excludeIds?: string[];
+  hideIds?: string[];
   onPick: (exercise: Exercise) => void;
 }): React.JSX.Element {
   const { t, locale } = useT();
@@ -54,12 +58,17 @@ function PickerBody(p: {
   const q = normalizeForSearch(query);
 
   const grouped = useMemo(() => {
-    const rows = buildPickerRows(all, new Set(p.excludeIds ?? []), q);
+    const hidden = new Set(p.hideIds ?? []);
+    const rows = buildPickerRows(
+      hidden.size ? all.filter((e) => !hidden.has(e.id)) : all,
+      new Set(p.excludeIds ?? []),
+      q,
+    );
     return GROUP_ORDER.map((g) => ({
       group: g,
       items: rows.filter((r) => (r.kind === 'single' ? r.exercise.muscleGroup : r.muscleGroup) === g),
     })).filter((x) => x.items.length > 0);
-  }, [all, p.excludeIds, q]);
+  }, [all, p.excludeIds, p.hideIds, q]);
 
   // same name + different equipment is allowed, so only block when every option is taken
   const taken = useMemo(() => takenEquipmentForName(all, query), [all, query]);
@@ -125,7 +134,14 @@ function PickerBody(p: {
   }
 
   return (
-    <div className="stack" style={{ minHeight: '70vh', alignContent: 'start' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 'var(--space-3)',
+        height: 'calc(85dvh - 112px - var(--safe-bottom))',
+      }}
+    >
       <input
         className="input"
         type="search"
@@ -133,11 +149,13 @@ function PickerBody(p: {
         value={query}
         placeholder={t('exercises.search.placeholder')}
         aria-label={t('exercises.search.aria')}
+        style={{ flex: '0 0 auto' }}
         onChange={(e) => {
           setQuery(e.target.value);
           setExpanded(new Map());
         }}
       />
+      <div className="stack" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', alignContent: 'start' }}>
       {grouped.map(({ group, items }) => (
         <div key={group}>
           <div className={styles.group}>{muscleGroupLabel(group, locale)}</div>
@@ -181,13 +199,18 @@ function PickerBody(p: {
                       onClick={() => p.onPick(v)}
                     >
                       <ExerciseIcon group={v.muscleGroup} exercise={v} size={32} />
-                      <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere', flex: 1 }}>
                         {showName ? (
                           <ExerciseName exercise={v} all={all} />
                         ) : v.equipment ? (
                           EQUIPMENT_LABEL[v.equipment]
                         ) : (
                           v.name
+                        )}
+                        {disabled && (
+                          <span className="muted small" style={{ display: 'block' }}>
+                            {t('workout.variant.inWorkout')}
+                          </span>
                         )}
                       </span>
                     </button>
@@ -210,6 +233,7 @@ function PickerBody(p: {
           {t('exercises.new', { name: query.trim() })}
         </button>
       )}
+      </div>
     </div>
   );
 }

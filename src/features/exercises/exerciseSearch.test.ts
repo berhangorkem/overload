@@ -67,11 +67,13 @@ describe('picker naming and taken equipment', () => {
     const ok = buildPickerRows([mk('x', 'Row', 'r', 'barbell'), mk('y', 'Row', 'r', 'dumbbell')], new Set(), '')[0] as Extract<PickerRow, { kind: 'family' }>;
     expect(ok.variants.map((v) => v.showName)).toEqual([false, false]);
   });
-  it('takenEquipmentForName', () => {
-    const all = [mk('a', 'Row', 'row', 'barbell'), { ...mk('b', 'Row', 'row'), equipment: undefined } as Exercise];
-    const taken = takenEquipmentForName(all, ' row ');
-    expect(taken.has('barbell')).toBe(true);
-    expect(taken.has(null)).toBe(true);
-    expect(taken.has('dumbbell')).toBe(false);
+  it('takenEquipmentForName follows the server rule', () => {
+    const withEq = takenEquipmentForName([mk('a', 'Row', 'row', 'barbell')], ' row ');
+    expect(withEq.has('barbell')).toBe(true);
+    expect(withEq.has(null)).toBe(true);
+    expect(withEq.has('dumbbell')).toBe(false);
+    const none = takenEquipmentForName([{ ...mk('b', 'Row', 'row'), equipment: undefined } as Exercise], 'row');
+    expect(none.has(null) && none.has('dumbbell') && none.has('cable')).toBe(true);
+    expect(takenEquipmentForName([], 'row').size).toBe(0);
   });
 });

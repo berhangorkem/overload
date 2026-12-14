@@ -6,8 +6,7 @@ import { formatDateShort, formatKg, formatSets } from '../../domain/format';
 import { useT } from '../../i18n';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
-import { ExerciseName } from '../exercises/ExerciseName';
-import { VariantChip, VariantSheet } from '../exercises/VariantSheet';
+import { AlternativesSheet, VariantChip } from '../exercises/VariantSheet';
 import { useFlushOnHide } from './useFlushOnHide';
 import { SetRow } from './SetRow';
 import { formatTarget, placeholderForSet, setLabel } from './workoutHelpers';
@@ -45,7 +44,6 @@ export function ExerciseEntryCard(p: {
   const [noteOpen, setNoteOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [altOpen, setAltOpen] = useState(false);
-  const [variantOpen, setVariantOpen] = useState(false);
   const [pendingSwap, setPendingSwap] = useState<{ ex: Exercise; useInProgram: boolean } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [deleteSetId, setDeleteSetId] = useState<string | null>(null);
@@ -54,7 +52,6 @@ export function ExerciseEntryCard(p: {
   const chooseSwap = (ex: Exercise, useInProgram = false): void => {
     setAltOpen(false);
     setPickerOpen(false);
-    setVariantOpen(false);
     if (hasDone) setPendingSwap({ ex, useInProgram });
     else p.onSwap(ex, useInProgram);
   };
@@ -68,7 +65,7 @@ export function ExerciseEntryCard(p: {
           </div>
           <div className={styles.name}>{p.name}</div>
         </div>
-        <VariantChip exercise={p.exercise} all={p.allExercises} onClick={() => setVariantOpen(true)} />
+        <VariantChip exercise={p.exercise} all={p.allExercises} onClick={() => setAltOpen(true)} />
         <button
           type="button"
           className={`btn btn-icon btn-ghost ${styles.menuBtn}`}
@@ -185,29 +182,21 @@ export function ExerciseEntryCard(p: {
         </div>
       </BottomSheet>
 
-      <BottomSheet open={altOpen} title={t('workout.menu.alternative')} onClose={() => setAltOpen(false)}>
-        <div className={styles.sheetList}>
-          {p.alternatives.length === 0 && <div className="muted">{t('workout.alt.none')}</div>}
-          {p.alternatives.map((ex) => (
-            <button key={ex.id} type="button" className={styles.pickRow} onClick={() => chooseSwap(ex)}>
-              <ExerciseIcon group={ex.muscleGroup} exercise={ex} size={32} />
-              <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>
-                <ExerciseName exercise={ex} all={p.allExercises} />
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className="btn btn-secondary btn-block"
-            onClick={() => {
-              setAltOpen(false);
-              setPickerOpen(true);
-            }}
-          >
-            {t('workout.alt.all')}
-          </button>
-        </div>
-      </BottomSheet>
+      <AlternativesSheet
+        open={altOpen}
+        current={p.exercise}
+        all={p.allExercises}
+        alternatives={p.alternatives}
+        excludeIds={p.excludeIds}
+        excludeSessionId={p.sessionId}
+        programToggle={p.canUseInProgram}
+        onSelect={chooseSwap}
+        onAll={() => {
+          setAltOpen(false);
+          setPickerOpen(true);
+        }}
+        onClose={() => setAltOpen(false)}
+      />
       <ConfirmSheet
         open={pendingSwap !== null}
         title={t('workout.swap.title')}
@@ -221,18 +210,6 @@ export function ExerciseEntryCard(p: {
         }}
         onCancel={() => setPendingSwap(null)}
       />
-      {p.exercise && (
-        <VariantSheet
-          open={variantOpen}
-          current={p.exercise}
-          all={p.allExercises}
-          excludeIds={p.excludeIds}
-          excludeSessionId={p.sessionId}
-          programToggle={p.canUseInProgram}
-          onSelect={chooseSwap}
-          onClose={() => setVariantOpen(false)}
-        />
-      )}
       <ExercisePicker
         open={pickerOpen}
         title={t('workout.menu.alternative')}

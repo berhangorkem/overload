@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import type { Exercise, ProgramItem } from '../../data';
@@ -8,7 +8,8 @@ import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
 import { exerciseLabelText } from '../exercises/exerciseSearch';
 import { ExerciseName } from '../exercises/ExerciseName';
-import { VariantChip, VariantSheet } from '../exercises/VariantSheet';
+import { VariantChip } from '../exercises/VariantSheet';
+import { EQUIPMENT_LABEL, variantsOf } from '../../domain/variants';
 import { validateProgramItem } from '../../domain/programOps';
 import { repoErrorText, useT } from '../../i18n';
 import { NumberStepper } from '../workout/NumberStepper';
@@ -41,13 +42,14 @@ function EditorBody(p: {
   const [draft, setDraft] = useState<ProgramItem>(p.item);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pickAlt, setPickAlt] = useState(false);
-  const [variantOpen, setVariantOpen] = useState(false);
+  const altRef = useRef<HTMLDivElement>(null);
   const allEx = useMemo(() => Array.from(p.exercises.values()), [p.exercises]);
   const repo = useRepository();
 
   // everything below derives from the draft exercise, so it follows a variant switch
   const draftEx = p.exercises.get(draft.exerciseId) ?? (draft.exerciseId === p.item.exerciseId ? p.exercise : undefined);
   const altIds = draftEx?.alternativeIds ?? [];
+  const siblings = draftEx?.equipment ? variantsOf(draftEx, allEx).filter((v) => v.id !== draftEx.id) : [];
   const title = draftEx ? exerciseLabelText(draftEx, allEx) : p.name;
 
   const saveAlts = (ids: string[]): void => {
@@ -64,7 +66,7 @@ function EditorBody(p: {
       <div className="stack">
         {draftEx && allEx.length > 0 && (
           <div className="row" style={{ alignItems: 'center' }}>
-            <VariantChip exercise={draftEx} all={allEx} onClick={() => setVariantOpen(true)} />
+            <VariantChip exercise={draftEx} all={allEx} onClick={() => altRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })} />
           </div>
         )}
         <div className={styles.field}>
@@ -112,9 +114,22 @@ function EditorBody(p: {
             onChange={(e) => patch({ note: e.target.value })}
           />
         </label>
-        <div className={styles.field}>
+        <div className={styles.field} ref={altRef}>
           <span className={styles.fieldLabel}>{t('program.editor.alternatives')}</span>
-          {altIds.length === 0 && <div className="muted small">{t('program.editor.noAlternatives')}</div>}
+          {siblings.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              className={styles.pickRow}
+              onClick={() => patch({ exerciseId: v.id })}
+            >
+              <ExerciseIcon group={v.muscleGroup} exercise={v} size={32} />
+              <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>
+                {v.equipment ? EQUIPMENT_LABEL[v.equipment] : v.name}
+              </span>
+            </button>
+          ))}
+          {siblings.length === 0 && altIds.length === 0 && <div className="muted small">{t('program.editor.noAlternatives')}</div>}
           {altIds.map((id) => {
             const ex = p.exercises.get(id);
             const name = ex?.name ?? id;
@@ -158,22 +173,10 @@ function EditorBody(p: {
           {t('program.editor.remove')}
         </button>
       </div>
-      {draftEx && (
-        <VariantSheet
-          open={variantOpen}
-          current={draftEx}
-          all={allEx}
-          onSelect={(ex) => {
-            setVariantOpen(false);
-            patch({ exerciseId: ex.id });
-          }}
-          onClose={() => setVariantOpen(false)}
-        />
-      )}
       <ExercisePicker
         open={pickAlt}
         title={t('program.editor.alternatives')}
-        excludeIds={[draft.exerciseId, ...altIds]}
+        hideIds={[draft.exerciseId, ...altIds, ...siblings.map((v) => v.id)]}
         onPick={(ex) => {
           setPickAlt(false);
           saveAlts([...altIds, ex.id]);
