@@ -10,7 +10,7 @@ export const history: Messages<typeof tr> = {
   'history.detail.swappedFrom': '(instead of: {name})',
   'history.detail.skipped': 'Skipped',
   'history.detail.setLine': '{n}. {kg} kg × {reps}',
-  'history.detail.e1rm': 'Est. 1RM: {value} kg',
+  'history.detail.warmupLine': 'I. {kg} kg × {reps}',
   'history.delete.title': 'Delete this workout?',
   'history.delete.message': 'This cannot be undone.',
   'history.stat.exercises': 'Exercises',

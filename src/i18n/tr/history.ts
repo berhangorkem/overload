@@ -9,7 +9,7 @@ export const history = {
   'history.detail.swappedFrom': '(yerine: {name})',
   'history.detail.skipped': 'Atlandı',
   'history.detail.setLine': '{n}. {kg} kg × {reps}',
-  'history.detail.e1rm': 'Tahmini 1TM: {value} kg',
+  'history.detail.warmupLine': 'I. {kg} kg × {reps}',
   'history.delete.title': 'Bu antrenman silinsin mi?',
   'history.delete.message': 'Bu işlem geri alınamaz.',
   'history.stat.exercises': 'Egzersiz',

@@ -66,3 +66,35 @@ export function groupByMuscle(summaries: ExerciseSummary[]): MuscleSection[] {
       .sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, 'tr')),
   })).filter((s) => s.items.length > 0);
 }
+
+/** Stable accordion key for a section (day id / muscle group / 'other'). */
+export function daySectionKey(sec: DaySection): string {
+  return sec.day?.id ?? 'other';
+}
+
+/** Parse the remembered open-set from localStorage JSON; tolerant of junk. */
+export function parseOpenSet(raw: string | null): Set<string> {
+  if (!raw) return new Set();
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? new Set(v.filter((x): x is string => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function serializeOpenSet(open: ReadonlySet<string>): string {
+  return JSON.stringify([...open]);
+}
+
+export function toggleOpen(open: ReadonlySet<string>, key: string): Set<string> {
+  const next = new Set(open);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+}
+
+/** While searching every (matching) section is shown expanded; otherwise the remembered set decides. */
+export function isSectionOpen(key: string, open: ReadonlySet<string>, searching: boolean): boolean {
+  return searching || open.has(key);
+}

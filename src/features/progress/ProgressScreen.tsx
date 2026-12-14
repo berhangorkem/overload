@@ -10,7 +10,9 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import type { LastTop } from './progressGroups';
-import { groupByDays, groupByMuscle, lastTopAndTrend } from './progressGroups';
+import {
+  daySectionKey, groupByDays, groupByMuscle, isSectionOpen, lastTopAndTrend, parseOpenSet, serializeOpenSet, toggleOpen,
+} from './progressGroups';
 import styles from './progress.module.css';
 
 type View = 'days' | 'muscles';
@@ -18,9 +20,19 @@ const VIEW_KEY = 'overload.progressView';
 
 function readView(): View {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'muscles' ? 'muscles' : 'days';
+    return localStorage.getItem(VIEW_KEY) === 'days' ? 'days' : 'muscles';
   } catch {
-    return 'days';
+    return 'muscles';
+  }
+}
+
+const openKey = (v: View) => `overload.progressOpen.${v}`;
+
+function readOpen(v: View): Set<string> {
+  try {
+    return parseOpenSet(localStorage.getItem(openKey(v)));
+  } catch {
+    return new Set();
   }
 }
 
@@ -30,6 +42,22 @@ export function ProgressScreen(): React.JSX.Element {
   const { t, locale } = useT();
   const [query, setQuery] = useState('');
   const [view, setViewState] = useState<View>(readView);
+  const [openByView, setOpenByView] = useState<Record<View, Set<string>>>(() => ({
+    days: readOpen('days'),
+    muscles: readOpen('muscles'),
+  }));
+  const searching = query.trim() !== '';
+
+  function toggle(key: string) {
+    if (searching) return;
+    const next = toggleOpen(openByView[view], key);
+    setOpenByView((o) => ({ ...o, [view]: next }));
+    try {
+      localStorage.setItem(openKey(view), serializeOpenSet(next));
+    } catch {
+      /* ignore */
+    }
+  }
   const { data } = useRepoQuery(async (r) => {
     const [summaries, program] = await Promise.all([r.getExerciseSummaries(), r.getProgram()]);
     const tops: Record<string, LastTop | null> = {};
@@ -100,6 +128,31 @@ export function ProgressScreen(): React.JSX.Element {
     );
   }
 
+  function renderSection(key: string, icon: React.ReactNode, title: string, items: ExerciseSummary[]) {
+    const open = isSectionOpen(key, openByView[view], searching);
+    const panelId = `prog-${view}-${key}`;
+    return (
+      <section key={key} className={`card ${styles.accordion}`}>
+        <button
+          type="button"
+          className={styles.accHeader}
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-disabled={searching || undefined}
+          onClick={() => toggle(key)}
+        >
+          {icon}
+          <span className={styles.accTitle}>{title}</span>
+          <span className={`muted small ${styles.accCount}`}>{t('common.exerciseCount', { count: items.length })}</span>
+          <span className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} aria-hidden="true">›</span>
+        </button>
+        <div id={panelId} className={`list ${styles.accBody}`} hidden={!open}>
+          {open && items.map((s) => renderRow(s, `${key}-${s.exercise.id}`))}
+        </div>
+      </section>
+    );
+  }
+
   const empty = data && (view === 'days' ? daySections.length === 0 : muscleSections.length === 0);
 
   return (
@@ -125,22 +178,26 @@ export function ProgressScreen(): React.JSX.Element {
         />
         {empty && <EmptyState title={t(query ? 'progress.noResults' : 'progress.noExercises')} />}
         {view === 'days'
-          ? daySections.map((sec) => (
-              <section key={sec.day?.id ?? 'other'}>
-                <h2 className={styles.sectionHeader}>
-                  {sec.day
-                    ? `${dayLabel(sec.day.id, 'long', locale)} · ${dayTitle(sec.day, locale)}`
-                    : t('progress.section.other')}
-                </h2>
-                <div className="list">{sec.items.map((s) => renderRow(s, `${sec.day?.id}-${s.exercise.id}`))}</div>
-              </section>
-            ))
-          : muscleSections.map((sec) => (
-              <section key={sec.group}>
-                <h2 className={styles.sectionHeader}>{muscleGroupLabel(sec.group, locale)}</h2>
-                <div className="list">{sec.items.map((s) => renderRow(s, s.exercise.id))}</div>
-              </section>
-            ))}
+          ? daySections.map((sec) =>
+              renderSection(
+                daySectionKey(sec),
+                sec.day ? (
+                  <span className={styles.accDay}>{dayLabel(sec.day.id, 'short', locale)}</span>
+                ) : null,
+                sec.day ? dayTitle(sec.day, locale) : t('progress.section.other'),
+                sec.items,
+              ),
+            )
+          : muscleSections.map((sec) =>
+              renderSection(
+                sec.group,
+                <span className={styles.rowIcon}>
+                  <ExerciseIcon group={sec.group} size={24} />
+                </span>,
+                muscleGroupLabel(sec.group, locale),
+                sec.items,
+              ),
+            )}
       </div>
     </>
   );

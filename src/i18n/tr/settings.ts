@@ -42,6 +42,8 @@ export const settings = {
   'settings.danger.wipeConfirm': 'Tümünü sil',
   'settings.danger.wipeDone': 'Tüm veriler silindi',
   'settings.wipeWord': 'SİL',
+  'settings.icons.label': 'İkonlar:',
+  'settings.icons.link': 'game-icons.net (CC BY 3.0)',
   'settings.version': 'Sürüm {version}',
 
 } as const satisfies Record<`settings.${string}`, Message>;

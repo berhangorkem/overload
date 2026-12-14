@@ -34,3 +34,16 @@
 .trend_up { color: var(--success); }
 .trend_same { color: var(--text-muted); }
 .trend_down { color: var(--danger); }
+.accordion { padding: 0; overflow: hidden; }
+.accHeader {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 48px;
+  padding: var(--space-2) var(--space-3); background: none; border: 0; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.accTitle { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.accCount { flex: none; }
+.accDay { flex: none; min-width: 32px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.chevron { flex: none; font-size: 22px; line-height: 1; color: var(--text-muted); transition: transform 0.15s; }
+.chevronOpen { transform: rotate(90deg); }
+.accBody { padding: 0 var(--space-3) var(--space-2); }
+.accBody[hidden] { display: none; }

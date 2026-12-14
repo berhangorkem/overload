@@ -210,7 +210,13 @@ export function SettingsScreen(): React.JSX.Element {
         </section>
 
         <div className={`muted small ${styles.version}`}>
-          {t('settings.version', { version: __APP_VERSION__ })}
+          <div>
+            {t('settings.icons.label')}{' '}
+            <a href="https://game-icons.net" target="_blank" rel="noopener" className={styles.credit}>
+              {t('settings.icons.link')}
+            </a>
+          </div>
+          <div>{t('settings.version', { version: __APP_VERSION__ })}</div>
         </div>
       </div>
 

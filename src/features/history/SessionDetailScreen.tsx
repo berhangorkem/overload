@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useRepoQuery, useRepository } from '../../data';
-import { doneSets, entryMetrics, sessionStats } from '../../domain/calc';
+import { doneSets, sessionStats } from '../../domain/calc';
 import {
   formatDate,
   formatDuration,
   formatKg,
-  formatNumber,
   sessionTitle,
 } from '../../domain/format';
 import { repoErrorText, useT } from '../../i18n';
@@ -98,8 +97,8 @@ export function SessionDetailScreen(): React.JSX.Element {
         )}
 
         {session.entries.map((entry) => {
-          const sets = doneSets(entry.sets);
-          const m = entryMetrics(entry);
+          const sets = doneSets(entry.sets); // working sets only (warm-ups excluded by calc)
+          const warmups = doneSets(entry.sets.filter((s) => s.warmup === true).map((s) => ({ ...s, warmup: false })));
           return (
             <section key={entry.id} className={`card ${styles.entry}`}>
               <div className={styles.entryName}>
@@ -111,10 +110,18 @@ export function SessionDetailScreen(): React.JSX.Element {
                   </span>
                 )}
               </div>
-              {sets.length === 0 ? (
+              {sets.length === 0 && warmups.length === 0 ? (
                 <div className="muted">{t('history.detail.skipped')}</div>
               ) : (
                 <>
+                  {warmups.map((s, i) => (
+                    <div key={`w${i}`} className={`${styles.setLine} muted`}>
+                      {t('history.detail.warmupLine', {
+                        kg: formatKg(s.weightKg, locale),
+                        reps: s.reps,
+                      })}
+                    </div>
+                  ))}
                   {sets.map((s, i) => (
                     <div key={i} className={styles.setLine}>
                       {t('history.detail.setLine', {
@@ -124,9 +131,6 @@ export function SessionDetailScreen(): React.JSX.Element {
                       })}
                     </div>
                   ))}
-                  <div className="muted small">
-                    {t('history.detail.e1rm', { value: formatNumber(m.bestE1RM, locale, 0) })}
-                  </div>
                 </>
               )}
               {entry.note && <div className="muted small">{entry.note}</div>}

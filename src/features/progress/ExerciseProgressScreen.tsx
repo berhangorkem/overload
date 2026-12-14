@@ -23,7 +23,7 @@ import type { ChartPoint } from './LineChart';
 import { PRList } from './PRList';
 import styles from './progress.module.css';
 
-type Metric = 'topWeight' | 'e1rm' | 'volume';
+type Metric = 'topWeight' | 'volume';
 type Range = '3m' | '6m' | '1y' | 'all';
 
 const MUSCLE_GROUPS: readonly MuscleGroup[] = [
@@ -75,7 +75,7 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   }, [history, effectiveRange]);
 
   const metricValue = (h: ExerciseHistoryPoint): number =>
-    metric === 'topWeight' ? h.topWeightKg : metric === 'e1rm' ? h.bestE1RM : h.volumeKg;
+    metric === 'topWeight' ? h.topWeightKg : h.volumeKg;
 
   const formatY = (n: number): string =>
     metric === 'volume' ? formatNumber(n, locale, 0) : formatKg(n, locale);
@@ -89,7 +89,6 @@ export function ExerciseProgressScreen(): React.JSX.Element {
           date: formatDateShort(h.date, locale),
           kg: formatKg(h.topWeightKg, locale),
           reps: h.topWeightReps,
-          e1rm: formatNumber(h.bestE1RM, locale, 0),
         }),
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,7 +96,7 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   );
 
   const metricLabel = t(
-    metric === 'topWeight' ? 'progress.metric.topWeight' : metric === 'e1rm' ? 'progress.metric.e1rm' : 'progress.metric.volume',
+    metric === 'topWeight' ? 'progress.metric.topWeight' : 'progress.metric.volume',
   );
 
   async function saveEdit() {
@@ -151,7 +150,6 @@ export function ExerciseProgressScreen(): React.JSX.Element {
           onChange={setMetric}
           options={[
             { value: 'topWeight', label: t('progress.metric.topWeight') },
-            { value: 'e1rm', label: t('progress.metric.e1rm') },
             { value: 'volume', label: t('progress.metric.volume') },
           ]}
         />
