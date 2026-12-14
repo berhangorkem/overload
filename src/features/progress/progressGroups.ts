@@ -58,13 +58,85 @@ export interface MuscleSection {
   items: ExerciseSummary[];
 }
 
+const EQUIPMENT_ORDER: readonly string[] = ['barbell', 'dumbbell', 'machine', 'smith', 'cable'];
+const equipmentRank = (e: string | undefined): number => {
+  const i = e ? EQUIPMENT_ORDER.indexOf(e) : -1;
+  return i === -1 ? -1 : i; // no equipment first
+};
+
+/** Name, then equipment order (barbell, dumbbell, machine, smith, cable). */
+export function compareVariants(a: ExerciseSummary, b: ExerciseSummary): number {
+  return (
+    a.exercise.name.localeCompare(b.exercise.name, 'tr') ||
+    equipmentRank(a.exercise.equipment) - equipmentRank(b.exercise.equipment)
+  );
+}
+
 export function groupByMuscle(summaries: ExerciseSummary[]): MuscleSection[] {
   return MUSCLE_ORDER.map((group) => ({
     group,
     items: summaries
       .filter((s) => s.exercise.muscleGroup === group)
-      .sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, 'tr')),
+      .sort(compareVariants),
   })).filter((s) => s.items.length > 0);
+}
+
+export interface FamilyRow {
+  key: string;
+  /** Variants shown under the row: logged first (equipment order), then the rest (equipment order). */
+  items: ExerciseSummary[];
+  /** Most recently performed variant (falls back to the first item). Represents the family row. */
+  lead: ExerciseSummary;
+  /** Family row title: the shortest variant name. */
+  title: string;
+  /** True when the family has 2+ variants overall (even if search narrowed `items` to fewer). */
+  multi: boolean;
+}
+
+/**
+ * Sub-row label: just the equipment normally; name + equipment when the variant's name differs from the
+ * family title or its equipment is not unique among the family's variants (or it has no equipment label).
+ */
+export function variantLabel(
+  row: FamilyRow,
+  s: ExerciseSummary,
+  equipmentLabel: string | null,
+): { name: string | null; equipment: string | null } {
+  const sameEquip = row.items.filter((i) => i.exercise.equipment === s.exercise.equipment).length;
+  const plain = equipmentLabel !== null && s.exercise.name === row.title && sameEquip <= 1;
+  return { name: plain ? null : s.exercise.name, equipment: equipmentLabel };
+}
+
+/** One row per movement family (same `family`); no-family exercises are single rows. Sorted by lead name. */
+export function groupFamilies(summaries: ExerciseSummary[], all: ExerciseSummary[] = summaries): FamilyRow[] {
+  const totals = new Map<string, number>();
+  for (const s of all) {
+    if (s.exercise.family) totals.set(s.exercise.family, (totals.get(s.exercise.family) ?? 0) + 1);
+  }
+  const buckets = new Map<string, ExerciseSummary[]>();
+  for (const s of summaries) {
+    const key = s.exercise.family ? `fam:${s.exercise.family}` : `ex:${s.exercise.id}`;
+    const b = buckets.get(key);
+    if (b) b.push(s);
+    else buckets.set(key, [s]);
+  }
+  const rows: FamilyRow[] = [];
+  for (const [key, list] of buckets) {
+    const items = [...list].sort(
+      (a, b) =>
+        Number(b.sessionCount > 0) - Number(a.sessionCount > 0) ||
+        equipmentRank(a.exercise.equipment) - equipmentRank(b.exercise.equipment) ||
+        a.exercise.name.localeCompare(b.exercise.name, 'tr'),
+    );
+    let lead = items[0];
+    for (const s of items) {
+      if (s.lastDate && (!lead.lastDate || s.lastDate > lead.lastDate)) lead = s;
+    }
+    const fam = lead.exercise.family;
+    const title = items.reduce((m, s) => (s.exercise.name.length < m.length ? s.exercise.name : m), items[0].exercise.name);
+    rows.push({ key, items, lead, title, multi: fam ? (totals.get(fam) ?? 0) >= 2 : false });
+  }
+  return rows.sort((a, b) => a.title.localeCompare(b.title, 'tr'));
 }
 
 /** Stable accordion key for a section (day id / muscle group / 'other'). */

@@ -20,7 +20,8 @@
 .singleValue { text-align: center; padding: var(--space-4) 0; font-size: 20px; font-weight: 600; }
 .rowLink { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; width: 100%; padding: var(--space-2) 0; }
 .rowTop { display: flex; gap: var(--space-3); align-items: center; }
-.name { font-weight: 600; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.equip { font-weight: 400; }
 .sectionTitle { font-size: 16px; font-weight: 600; margin: 0 0 var(--space-2); }
 .prRow { padding: var(--space-1) 0; }
 .histRow { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; padding: var(--space-2) 0; width: 100%; }
@@ -47,3 +48,8 @@
 .chevronOpen { transform: rotate(90deg); }
 .accBody { padding: 0 var(--space-3) var(--space-2); }
 .accBody[hidden] { display: none; }
+
+.famButton { background: none; border: 0; padding-left: 0; padding-right: 0; text-align: left; font: inherit; cursor: pointer; }
+.family { flex-direction: column; align-items: stretch; }
+.subList { display: flex; flex-direction: column; margin-left: var(--space-4); border-left: 2px solid var(--border, rgba(128,128,128,.25)); }
+.subRow { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) 0 var(--space-2) var(--space-3); text-decoration: none; color: inherit; min-width: 0; }

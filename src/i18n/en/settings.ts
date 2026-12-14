@@ -43,7 +43,5 @@ export const settings: Messages<typeof tr> = {
   'settings.danger.wipeConfirm': 'Delete everything',
   'settings.danger.wipeDone': 'All data deleted',
   'settings.wipeWord': 'DELETE',
-  'settings.icons.label': 'Icons:',
-  'settings.icons.link': 'game-icons.net (CC BY 3.0)',
   'settings.version': 'Version {version}',
 };

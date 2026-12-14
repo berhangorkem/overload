@@ -12,6 +12,7 @@ import {
   formatSets,
   muscleGroupLabel,
 } from '../../domain/format';
+import { exerciseLabel } from '../../domain/variants';
 import { repoErrorText, useT } from '../../i18n';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -37,8 +38,12 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   const { exerciseId = '' } = useParams();
   const { data, loading } = useRepoQuery(
     async (r) => {
-      const [exercise, history] = await Promise.all([r.getExercise(exerciseId), r.getExerciseHistory(exerciseId)]);
-      return { exercise, history };
+      const [exercise, history, all] = await Promise.all([
+        r.getExercise(exerciseId),
+        r.getExerciseHistory(exerciseId),
+        r.listExercises(),
+      ]);
+      return { exercise, history, all };
     },
     [exerciseId],
   );
@@ -50,6 +55,8 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   const [group, setGroup] = useState<MuscleGroup>('other');
 
   const exercise = data?.exercise;
+  const label = exercise && data ? exerciseLabel(exercise, data.all) : null;
+  const fullName = label ? (label.equipment ? `${label.name} · ${label.equipment}` : label.name) : '';
   const history: ExerciseHistoryPoint[] = useMemo(
     () => (data?.history ?? []).filter((h) => h.setCount > 0),
     [data],
@@ -132,8 +139,12 @@ export function ExerciseProgressScreen(): React.JSX.Element {
   return (
     <>
       <PageHeader
-        title={exercise?.name ?? ''}
-        subtitle={exercise ? muscleGroupLabel(exercise.muscleGroup, locale) : undefined}
+        title={label?.name ?? ''}
+        subtitle={
+          exercise
+            ? [label?.equipment, muscleGroupLabel(exercise.muscleGroup, locale)].filter(Boolean).join(' · ')
+            : undefined
+        }
         backTo="/progress"
         right={
           exercise ? (
@@ -182,7 +193,7 @@ export function ExerciseProgressScreen(): React.JSX.Element {
               points={points}
               formatY={formatY}
               formatX={(ms) => formatDateShort(toLocalDate(ms), locale)}
-              ariaLabel={t('progress.chart.aria', { exercise: exercise?.name ?? '', metric: metricLabel })}
+              ariaLabel={t('progress.chart.aria', { exercise: fullName, metric: metricLabel })}
             />
           )}
         </div>

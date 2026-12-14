@@ -8,6 +8,7 @@ import {
   formatKg,
   sessionTitle,
 } from '../../domain/format';
+import { exerciseLabel } from '../../domain/variants';
 import { repoErrorText, useT } from '../../i18n';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -24,7 +25,15 @@ export function SessionDetailScreen(): React.JSX.Element {
   const { data, loading } = useRepoQuery(
     async (r) => {
       const [session, exercises] = await Promise.all([r.getSession(sessionId), r.listExercises()]);
-      return { session, names: new Map(exercises.map((e) => [e.id, e.name])) };
+      return {
+        session,
+        names: new Map(
+          exercises.map((e) => {
+            const l = exerciseLabel(e, exercises);
+            return [e.id, { name: l.name, equipment: l.equipment, ex: e }] as const;
+          }),
+        ),
+      };
     },
     [sessionId],
   );
@@ -51,7 +60,22 @@ export function SessionDetailScreen(): React.JSX.Element {
   }
 
   const names = data.names;
-  const nameOf = (id: string): string => names.get(id) ?? id;
+  const nameOf = (id: string): React.ReactNode => {
+    const n = names.get(id);
+    if (!n) return id;
+    return n.equipment ? (
+      <>
+        {n.name}
+        <span className="muted"> · {n.equipment}</span>
+      </>
+    ) : (
+      n.name
+    );
+  };
+  const plainName = (id: string): string => {
+    const n = names.get(id);
+    return n ? (n.equipment ? `${n.name} · ${n.equipment}` : n.name) : id;
+  };
   const stats = sessionStats(session);
 
   async function doDelete() {
@@ -106,7 +130,7 @@ export function SessionDetailScreen(): React.JSX.Element {
                 {entry.source === 'swap' && entry.originalExerciseId && (
                   <span className="muted small">
                     {' '}
-                    {t('history.detail.swappedFrom', { name: nameOf(entry.originalExerciseId) })}
+                    {t('history.detail.swappedFrom', { name: plainName(entry.originalExerciseId) })}
                   </span>
                 )}
               </div>

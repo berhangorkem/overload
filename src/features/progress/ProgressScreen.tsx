@@ -4,14 +4,15 @@ import { useRepoQuery } from '../../data';
 import type { ExerciseSummary } from '../../data';
 import { dayLabel } from '../../domain/dates';
 import { dayTitle, formatDateShort, formatKg, muscleGroupLabel, normalizeForSearch } from '../../domain/format';
+import { exerciseLabel } from '../../domain/variants';
 import { useT } from '../../i18n';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
-import type { LastTop } from './progressGroups';
+import type { FamilyRow, LastTop } from './progressGroups';
 import {
-  daySectionKey, groupByDays, groupByMuscle, isSectionOpen, lastTopAndTrend, parseOpenSet, serializeOpenSet, toggleOpen,
+  daySectionKey, groupByDays, groupByMuscle, groupFamilies, isSectionOpen, variantLabel, lastTopAndTrend, parseOpenSet, serializeOpenSet, toggleOpen,
 } from './progressGroups';
 import styles from './progress.module.css';
 
@@ -47,6 +48,7 @@ export function ProgressScreen(): React.JSX.Element {
     muscles: readOpen('muscles'),
   }));
   const searching = query.trim() !== '';
+  const [openFamilies, setOpenFamilies] = useState<Set<string>>(new Set());
 
   function toggle(key: string) {
     if (searching) return;
@@ -83,8 +85,15 @@ export function ProgressScreen(): React.JSX.Element {
   const filtered = useMemo(() => {
     const q = normalizeForSearch(query);
     const list = data?.summaries ?? [];
-    return q ? list.filter((s) => normalizeForSearch(s.exercise.name).includes(q)) : list;
+    if (!q) return list;
+    const all = list.map((s) => s.exercise);
+    return list.filter((s) => {
+      const l = exerciseLabel(s.exercise, all);
+      return normalizeForSearch(`${l.name} ${l.equipment ?? ''}`).includes(q);
+    });
   }, [data, query]);
+
+  const allExercises = useMemo(() => (data?.summaries ?? []).map((s) => s.exercise), [data]);
 
   const daySections = useMemo(
     () => (data ? groupByDays(data.program, filtered) : []),
@@ -94,15 +103,19 @@ export function ProgressScreen(): React.JSX.Element {
 
   function renderRow(s: ExerciseSummary, key: string) {
     const top = data?.tops[s.exercise.id] ?? null;
+    const label = exerciseLabel(s.exercise, allExercises);
     return (
       <div key={key} className={`list-item ${top ? '' : styles.never}`}>
         <Link to={`/progress/${s.exercise.id}`} className={styles.rowLink}>
           <div className={styles.rowTop}>
             <span className={styles.rowIcon}>
-              <ExerciseIcon group={s.exercise.muscleGroup} size={24} />
+              <ExerciseIcon group={s.exercise.muscleGroup} exercise={s.exercise} size={32} />
             </span>
             <span className={styles.rowMain}>
-              <span className={styles.name}>{s.exercise.name}</span>
+              <span className={styles.name}>
+                {label.name}
+                {label.equipment && <span className={`muted ${styles.equip}`}> · {label.equipment}</span>}
+              </span>
               <span className="muted small">
                 {top
                   ? t('progress.row.last', {
@@ -128,7 +141,114 @@ export function ProgressScreen(): React.JSX.Element {
     );
   }
 
-  function renderSection(key: string, icon: React.ReactNode, title: string, items: ExerciseSummary[]) {
+  const allByGroup = (group: string) => (data?.summaries ?? []).filter((s) => s.exercise.muscleGroup === group);
+
+  function renderFamily(f: FamilyRow, key: string, sectionKey: string) {
+    if (!f.multi) return renderRow(f.items[0], key);
+    const lead = f.lead;
+    const top = data?.tops[lead.exercise.id] ?? null;
+    const label = exerciseLabel(lead.exercise, allExercises);
+    const open = searching || openFamilies.has(`${sectionKey}:${f.key}`);
+    const panelId = `prog-fam-${sectionKey}-${f.key}`;
+    return (
+      <div key={key} className={`list-item ${styles.family} ${top ? '' : styles.never}`}>
+        <button
+          type="button"
+          className={`${styles.rowLink} ${styles.famButton}`}
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-disabled={searching || undefined}
+          onClick={() => {
+            if (searching) return;
+            setOpenFamilies((o) => toggleOpen(o, `${sectionKey}:${f.key}`));
+          }}
+        >
+          <div className={styles.rowTop}>
+            <span className={styles.rowIcon}>
+              <ExerciseIcon group={lead.exercise.muscleGroup} exercise={lead.exercise} size={32} />
+            </span>
+            <span className={styles.rowMain}>
+              <span className={styles.name}>{f.title}</span>
+              <span className="muted small">
+                {top
+                  ? `${t('progress.row.last', {
+                      kg: formatKg(top.weightKg, locale),
+                      reps: top.reps,
+                      date: formatDateShort(top.date, locale),
+                    })}${label.equipment ? ` · ${label.equipment}` : ''}`
+                  : t('progress.row.none')}
+              </span>
+            </span>
+            {top?.trend && (
+              <span
+                className={`${styles.trend} ${styles[`trend_${top.trend}`]}`}
+                role="img"
+                aria-label={t(`progress.trend.${top.trend}`)}
+              >
+                {TREND_ARROW[top.trend]}
+              </span>
+            )}
+            <span className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} aria-hidden="true">›</span>
+          </div>
+        </button>
+        <div id={panelId} className={styles.subList} hidden={!open}>
+          {open &&
+            f.items.map((s) => {
+              const st = data?.tops[s.exercise.id] ?? null;
+              const l = exerciseLabel(s.exercise, allExercises);
+              return (
+                <Link
+                  key={s.exercise.id}
+                  to={`/progress/${s.exercise.id}`}
+                  className={`${styles.subRow} ${st ? '' : styles.never}`}
+                >
+                  <span className={styles.rowIcon}>
+                    <ExerciseIcon group={s.exercise.muscleGroup} exercise={s.exercise} size={24} />
+                  </span>
+                  <span className={styles.rowMain}>
+                    {(() => {
+                      const vl = variantLabel(f, s, l.equipment);
+                      return (
+                        <span className={styles.name}>
+                          {vl.name ?? vl.equipment}
+                          {vl.name && vl.equipment && <span className={`muted ${styles.equip}`}> · {vl.equipment}</span>}
+                        </span>
+                      );
+                    })()}
+                    <span className="muted small">
+                      {st
+                        ? t('progress.row.last', {
+                            kg: formatKg(st.weightKg, locale),
+                            reps: st.reps,
+                            date: formatDateShort(st.date, locale),
+                          })
+                        : t('progress.row.none')}
+                    </span>
+                  </span>
+                  {st?.trend && (
+                    <span
+                      className={`${styles.trend} ${styles[`trend_${st.trend}`]}`}
+                      role="img"
+                      aria-label={t(`progress.trend.${st.trend}`)}
+                    >
+                      {TREND_ARROW[st.trend]}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderSection(
+    key: string,
+    icon: React.ReactNode,
+    title: string,
+    items: ExerciseSummary[],
+    families?: FamilyRow[],
+  ) {
     const open = isSectionOpen(key, openByView[view], searching);
     const panelId = `prog-${view}-${key}`;
     return (
@@ -143,11 +263,14 @@ export function ProgressScreen(): React.JSX.Element {
         >
           {icon}
           <span className={styles.accTitle}>{title}</span>
-          <span className={`muted small ${styles.accCount}`}>{t('common.exerciseCount', { count: items.length })}</span>
+          <span className={`muted small ${styles.accCount}`}>{t('common.exerciseCount', { count: families ? families.length : items.length })}</span>
           <span className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} aria-hidden="true">›</span>
         </button>
         <div id={panelId} className={`list ${styles.accBody}`} hidden={!open}>
-          {open && items.map((s) => renderRow(s, `${key}-${s.exercise.id}`))}
+          {open &&
+            (families
+              ? families.map((f) => renderFamily(f, `${key}-${f.key}`, key))
+              : items.map((s) => renderRow(s, `${key}-${s.exercise.id}`)))}
         </div>
       </section>
     );
@@ -196,6 +319,7 @@ export function ProgressScreen(): React.JSX.Element {
                 </span>,
                 muscleGroupLabel(sec.group, locale),
                 sec.items,
+                groupFamilies(sec.items, allByGroup(sec.group)),
               ),
             )}
       </div>
