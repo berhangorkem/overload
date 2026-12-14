@@ -77,6 +77,15 @@ describe('groupFamilies', () => {
   });
 });
 
+describe('equipment order', () => {
+  it('none first, bodyweight last', () => {
+    const mk = (id: string, equipment?: string) =>
+      ({ exercise: { id, name: 'X', muscleGroup: 'abs', equipment }, sessionCount: 1, lastDate: null, records: {} }) as unknown as ExerciseSummary;
+    const g = groupByMuscle([mk('bw', 'bodyweight'), mk('cable', 'cable'), mk('none'), mk('bb', 'barbell')]);
+    expect(g[0].items.map((s) => s.exercise.id)).toEqual(['none', 'bb', 'cable', 'bw']);
+  });
+});
+
 describe('family titles and variant labels', () => {
   const v = (id: string, name: string, equipment: string) =>
     ({ exercise: { id, name, family: 'press', equipment, muscleGroup: 'chest' }, sessionCount: 0, lastDate: null, records: {} }) as unknown as ExerciseSummary;

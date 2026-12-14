@@ -151,10 +151,10 @@ export function ProgressScreen(): React.JSX.Element {
     const open = searching || openFamilies.has(`${sectionKey}:${f.key}`);
     const panelId = `prog-fam-${sectionKey}-${f.key}`;
     return (
-      <div key={key} className={`list-item ${styles.family} ${top ? '' : styles.never}`}>
+      <div key={key} className={`list-item ${styles.family}`}>
         <button
           type="button"
-          className={`${styles.rowLink} ${styles.famButton}`}
+          className={`${styles.rowLink} ${styles.famButton} ${top ? '' : styles.neverText}`}
           aria-expanded={open}
           aria-controls={panelId}
           aria-disabled={searching || undefined}
@@ -200,10 +200,10 @@ export function ProgressScreen(): React.JSX.Element {
                 <Link
                   key={s.exercise.id}
                   to={`/progress/${s.exercise.id}`}
-                  className={`${styles.subRow} ${st ? '' : styles.never}`}
+                  className={`${styles.subRow} ${st ? '' : styles.subNever}`}
                 >
                   <span className={styles.rowIcon}>
-                    <ExerciseIcon group={s.exercise.muscleGroup} exercise={s.exercise} size={24} />
+                    <ExerciseIcon group={s.exercise.muscleGroup} exercise={s.exercise} size={28} />
                   </span>
                   <span className={styles.rowMain}>
                     {(() => {

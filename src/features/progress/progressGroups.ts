@@ -1,3 +1,5 @@
+import type { Equipment } from '../../data/types';
+import { equipmentRank as variantsRank } from '../../domain/variants';
 import type { ExerciseHistoryPoint, ExerciseSummary, MuscleGroup, ProgramDay } from '../../data';
 
 export const MUSCLE_ORDER: readonly MuscleGroup[] = [
@@ -58,11 +60,8 @@ export interface MuscleSection {
   items: ExerciseSummary[];
 }
 
-const EQUIPMENT_ORDER: readonly string[] = ['barbell', 'dumbbell', 'machine', 'smith', 'cable'];
-const equipmentRank = (e: string | undefined): number => {
-  const i = e ? EQUIPMENT_ORDER.indexOf(e) : -1;
-  return i === -1 ? -1 : i; // no equipment first
-};
+/** Variants order (barbell … bodyweight last); exercises without equipment come first. */
+const equipmentRank = (e: Equipment | undefined): number => (e === undefined ? -1 : variantsRank(e));
 
 /** Name, then equipment order (barbell, dumbbell, machine, smith, cable). */
 export function compareVariants(a: ExerciseSummary, b: ExerciseSummary): number {

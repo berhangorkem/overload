@@ -52,4 +52,6 @@
 .famButton { background: none; border: 0; padding-left: 0; padding-right: 0; text-align: left; font: inherit; cursor: pointer; }
 .family { flex-direction: column; align-items: stretch; }
 .subList { display: flex; flex-direction: column; margin-left: var(--space-4); border-left: 2px solid var(--border, rgba(128,128,128,.25)); }
+.subNever .rowMain { opacity: 0.55; }
+.neverText .rowMain { opacity: 0.55; }
 .subRow { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) 0 var(--space-2) var(--space-3); text-decoration: none; color: inherit; min-width: 0; }
