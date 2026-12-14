@@ -2,11 +2,14 @@ import { useRef } from 'react';
 import type { PerformedSet, SetLog } from '../../data/types';
 import { useT } from '../../i18n';
 import { NumberStepper } from './NumberStepper';
+import { unlockAudio } from './restAlert';
 import { resolveSetValues } from './workoutHelpers';
 import styles from './workout.module.css';
 
 export function SetRow(p: {
-  index: number;
+  label: string;
+  /** 1-based position among warm-ups (for the delete aria-label). */
+  warmupNo: number;
   set: SetLog;
   placeholder: PerformedSet | undefined;
   weightStep: number;
@@ -23,6 +26,7 @@ export function SetRow(p: {
       p.onUpdate({ done: false });
       return;
     }
+    unlockAudio(); // inside the tap gesture so iOS lets the 3:00 alert beep later
     // read what is typed right now: the draft may not have been committed yet (iOS keeps focus on tap)
     const { weightKg, reps } = resolveSetValues(
       { weight: weightRef.current?.value ?? '', reps: repsRef.current?.value ?? '' },
@@ -41,14 +45,14 @@ export function SetRow(p: {
   };
 
   return (
-    <div className={`${styles.setRow} ${set.done ? styles.setDone : ''}`}>
+    <div className={`${styles.setRow} ${set.done ? styles.setDone : ''} ${set.warmup ? styles.setWarmup : ''}`}>
       <button
         type="button"
         className={styles.setNum}
-        aria-label={t('workout.set.deleteAria', { n: p.index + 1 })}
+        aria-label={set.warmup ? t('workout.set.deleteWarmupAria', { n: p.warmupNo }) : t('workout.set.deleteAria', { n: p.label })}
         onClick={p.onDelete}
       >
-        {p.index + 1}
+        {p.label}
       </button>
       <NumberStepper
         value={set.weightKg}

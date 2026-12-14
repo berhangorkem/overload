@@ -2,7 +2,7 @@ import { BottomSheet } from '../../components/ui/BottomSheet';
 import type { MuscleGroup, SessionEntry } from '../../data';
 import { useT } from '../../i18n';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
-import { entryState } from './workoutHelpers';
+import { entryState, workingCounts } from './workoutHelpers';
 import styles from './workout.module.css';
 
 export function OrderSheet(p: {
@@ -23,7 +23,7 @@ export function OrderSheet(p: {
       <div className="stack">
         {p.entries.map((e, i) => {
           const state = entryState(e);
-          const done = e.sets.filter((s) => s.done).length;
+          const counts = workingCounts(e.sets);
           return (
             <div
               key={e.id}
@@ -34,7 +34,7 @@ export function OrderSheet(p: {
                 <span className={styles.grow}>
                   <span className={styles.itemName}>{p.nameOf(e.exerciseId)}</span>
                   <span className="muted small" style={{ display: 'block' }}>
-                    {t(`workout.state.${state}`)} · {done}/{e.sets.length}
+                    {t(`workout.state.${state}`)} · {counts.done}/{counts.total}
                   </span>
                 </span>
               </button>

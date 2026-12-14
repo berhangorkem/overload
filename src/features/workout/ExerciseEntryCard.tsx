@@ -8,7 +8,7 @@ import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
 import { useFlushOnHide } from './useFlushOnHide';
 import { SetRow } from './SetRow';
-import { formatTarget, placeholderFor } from './workoutHelpers';
+import { formatTarget, placeholderForSet, setLabel, workingCounts } from './workoutHelpers';
 import styles from './workout.module.css';
 
 export function ExerciseEntryCard(p: {
@@ -25,6 +25,7 @@ export function ExerciseEntryCard(p: {
   canMoveDown: boolean;
   onUpdateSet: (setId: string, patch: Partial<SetLog>) => void;
   onAddSet: () => void;
+  onAddWarmup: () => void;
   onRemoveSet: (setId: string) => void;
   onSwap: (exercise: Exercise) => void;
   onNote: (note: string) => void;
@@ -41,7 +42,7 @@ export function ExerciseEntryCard(p: {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [deleteSetId, setDeleteSetId] = useState<string | null>(null);
 
-  const hasDone = entry.sets.some((s) => s.done);
+  const hasDone = workingCounts(entry.sets).done > 0;
   const chooseSwap = (ex: Exercise): void => {
     setAltOpen(false);
     setPickerOpen(false);
@@ -99,17 +100,23 @@ export function ExerciseEntryCard(p: {
       {entry.sets.map((s, i) => (
         <SetRow
           key={s.id}
-          index={i}
+          label={setLabel(entry.sets, i)}
+          warmupNo={entry.sets.slice(0, i + 1).filter((x) => x.warmup).length}
           set={s}
-          placeholder={placeholderFor(p.last?.sets, i)}
+          placeholder={placeholderForSet(entry.sets, i, p.last?.sets)}
           weightStep={p.weightStep}
           onUpdate={(patch) => p.onUpdateSet(s.id, patch)}
           onDelete={() => setDeleteSetId(s.id)}
         />
       ))}
-      <button type="button" className="btn btn-secondary btn-block" onClick={p.onAddSet}>
-        {t('workout.addSet')}
-      </button>
+      <div className={styles.addRow}>
+        <button type="button" className="btn btn-secondary btn-block" onClick={p.onAddSet}>
+          {t('workout.addSet')}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={p.onAddWarmup}>
+          {t('workout.addWarmup')}
+        </button>
+      </div>
 
       <BottomSheet open={menuOpen} title={p.name} onClose={() => setMenuOpen(false)}>
         <div className={styles.sheetList}>

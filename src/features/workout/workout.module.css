@@ -246,6 +246,33 @@
   border: 1px solid var(--accent);
   border-radius: var(--radius);
 }
+.restAlert {
+  background: color-mix(in srgb, var(--danger) 25%, var(--surface-2));
+  border-color: var(--danger);
+}
+.restBar.restAlert .restLabel {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--text);
+  font-weight: 600;
+}
+.setWarmup {
+  opacity: 0.75;
+}
+.setWarmup .setNum {
+  font-style: italic;
+}
+.addRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
 .restDone {
   background: color-mix(in srgb, var(--success) 25%, var(--surface-2));
   border-color: var(--success);
@@ -263,6 +290,10 @@
   }
   .restClock {
     flex: 1;
+  }
+  .restBar.restAlert .restClock {
+    flex: 0 0 auto;
+    font-size: 18px;
   }
 }
 .restClock {

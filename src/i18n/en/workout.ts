@@ -24,6 +24,8 @@ export const workout: Messages<typeof tr> = {
   'workout.set.deleteTitle': 'Delete set',
   'workout.set.deleteAria': 'Set {n}: delete',
   'workout.addSet': '+ Add set',
+  'workout.addWarmup': '+ Warm-up',
+  'workout.set.deleteWarmupAria': 'Warm-up {n}: delete',
   'workout.addExercise': '+ Add exercise',
   'workout.pick.addTitle': 'Add exercise',
   'workout.swap.title': 'Swap exercise?',
@@ -51,6 +53,7 @@ export const workout: Messages<typeof tr> = {
   'workout.state.partial': 'In progress',
   'workout.state.done': 'Done',
   'workout.rest.title': 'Rest',
+  'workout.rest.alert': 'Rest 3:00+ · Next set!',
   'workout.rest.reset': 'Reset',
   'workout.rest.stop': 'Stop',
 };

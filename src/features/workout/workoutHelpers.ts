@@ -29,9 +29,52 @@ export function formatTarget(x: Omit<TargetLike, 'intensity'> & { intensity?: st
   return `${x.targetSets} × ${reps}`;
 }
 
-/** Weight to copy into a freshly added set: the last set that has a weight. */
+/** Working (non warm-up) sets only. */
+export function workingSetsOf<T extends { warmup?: boolean }>(sets: T[]): T[] {
+  return sets.filter((s) => !s.warmup);
+}
+
+/** Done / total counts of working sets (warm-ups excluded). */
+export function workingCounts(sets: Pick<SetLog, 'done' | 'warmup'>[]): { done: number; total: number } {
+  const w = sets.filter((s) => !s.warmup);
+  return { done: w.filter((s) => s.done).length, total: w.length };
+}
+
+/**
+ * Ghost values for the set at `index`. Warm-up rows only look at EARLIER warm-up rows of the
+ * current session (never last session's working sets); working rows use last session at their
+ * working-set position (warm-ups do not shift it).
+ */
+export function placeholderForSet(
+  sets: SetLog[],
+  index: number,
+  last: PerformedSet[] | undefined,
+): PerformedSet | undefined {
+  const s = sets[index];
+  if (!s) return undefined;
+  if (s.warmup) {
+    for (let i = index - 1; i >= 0; i--) {
+      const w = sets[i];
+      if (w.warmup && w.weightKg !== null && w.reps !== null) {
+        return { weightKg: w.weightKg, reps: w.reps };
+      }
+    }
+    return undefined;
+  }
+  const workingIndex = sets.slice(0, index).filter((x) => !x.warmup).length;
+  return placeholderFor(last, workingIndex);
+}
+
+/** Label for a row: "I" for warm-ups, else the 1-based working-set number. */
+export function setLabel(sets: Pick<SetLog, 'warmup'>[], index: number): string {
+  if (sets[index]?.warmup) return 'I';
+  return String(sets.slice(0, index).filter((x) => !x.warmup).length + 1);
+}
+
+/** Weight to copy into a freshly added working set: the last working set that has a weight. */
 export function weightForNewSet(sets: SetLog[]): number | null {
   for (let i = sets.length - 1; i >= 0; i--) {
+    if (sets[i].warmup) continue;
     const w = sets[i].weightKg;
     if (w !== null) return w;
   }
@@ -42,6 +85,7 @@ export function weightForNewSet(sets: SetLog[]): number | null {
 export function nextPrefillSetId(sets: SetLog[], setId: string): string | null {
   const i = sets.findIndex((s) => s.id === setId);
   if (i < 0) return null;
+  if (sets[i].warmup) return null; // never copy a warm-up weight onto working sets
   for (let j = i + 1; j < sets.length; j++) {
     if (!sets[j].done && sets[j].weightKg === null) return sets[j].id;
   }
@@ -77,9 +121,9 @@ export function stepValue(base: number, step: number, dir: -1 | 1, min: number):
 export type EntryState = 'untouched' | 'partial' | 'done';
 
 export function entryState(entry: Pick<SessionEntry, 'sets'>): EntryState {
-  const done = entry.sets.filter((s) => s.done).length;
+  const { done, total } = workingCounts(entry.sets);
   if (done === 0) return 'untouched';
-  return done === entry.sets.length ? 'done' : 'partial';
+  return done >= total ? 'done' : 'partial';
 }
 
 /** First entry that is not fully done (for resuming), else the first entry. */
@@ -137,6 +181,33 @@ export function formatClock(totalSeconds: number): string {
 /** A persisted start timestamp is restored unless invalid, in the future, or stale. */
 export function isStopwatchRestorable(startAt: number, now: number): boolean {
   return Number.isFinite(startAt) && startAt <= now + 1000 && now - startAt < REST_MAX_AGE_MS;
+}
+
+// ---------- rest alert (3:00) ----------
+
+export const REST_ALERT_SECONDS = 180;
+/** A beep is only allowed when the threshold was just crossed (live), not noticed late. */
+export const REST_BEEP_WINDOW_MS = 2500;
+
+export function isRestAlert(seconds: number): boolean {
+  return seconds >= REST_ALERT_SECONDS;
+}
+
+/**
+ * Beep exactly once per rest period, only while the page is visible and the threshold was just
+ * crossed. If it passed while hidden / before a reload, only the alert style shows.
+ */
+export function shouldBeepAlert(p: {
+  startAt: number;
+  now: number;
+  hidden: boolean;
+  /** Page was hidden at any point since the rest started. */
+  hiddenSinceStart?: boolean;
+  alreadyHandled: boolean;
+}): boolean {
+  if (p.alreadyHandled || p.hidden || p.hiddenSinceStart) return false;
+  const over = p.now - p.startAt - REST_ALERT_SECONDS * 1000;
+  return over >= 0 && over < REST_BEEP_WINDOW_MS;
 }
 
 // ---------- ✓ value resolution ----------

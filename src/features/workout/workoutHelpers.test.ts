@@ -16,6 +16,12 @@ import {
   resolveSetValues,
   stepValue,
   weightForNewSet,
+  placeholderForSet,
+  setLabel,
+  workingCounts,
+  shouldBeepAlert,
+  isRestAlert,
+  REST_ALERT_SECONDS,
 } from './workoutHelpers';
 
 const set = (id: string, weightKg: number | null, reps: number | null, done = false): SetLog => ({
@@ -184,5 +190,66 @@ describe('resolveSetValues', () => {
       reps: 8,
     });
     expect(resolveSetValues({ weight: '', reps: '0' }, empty, ph).reps).toBe(6);
+  });
+});
+
+describe('warm-up helpers', () => {
+  const wu = (id: string, w: number | null, r: number | null, done = false): SetLog => ({
+    ...set(id, w, r, done),
+    warmup: true,
+  });
+  const last = [
+    { weightKg: 80, reps: 5 },
+    { weightKg: 85, reps: 4 },
+  ];
+  it('labels warm-ups I and numbers working sets ignoring them', () => {
+    const sets = [wu('a', 20, 10), wu('b', 40, 5), set('c', 80, 5), set('d', 80, 5)];
+    expect(sets.map((_, i) => setLabel(sets, i))).toEqual(['I', 'I', '1', '2']);
+  });
+  it('warm-up ghosts only come from earlier warm-ups', () => {
+    const sets = [wu('a', null, null), wu('b', 40, 5), wu('c', null, null), set('d', null, null)];
+    expect(placeholderForSet(sets, 0, last)).toBeUndefined();
+    expect(placeholderForSet(sets, 2, last)).toEqual({ weightKg: 40, reps: 5 });
+  });
+  it('working ghosts ignore warm-ups when indexing last session', () => {
+    const sets = [wu('a', 20, 10), set('b', null, null), set('c', null, null)];
+    expect(placeholderForSet(sets, 1, last)).toEqual(last[0]);
+    expect(placeholderForSet(sets, 2, last)).toEqual(last[1]);
+  });
+  it('counts and state exclude warm-ups', () => {
+    const sets = [wu('a', 20, 10, true), set('b', 80, 5, false)];
+    expect(workingCounts(sets)).toEqual({ done: 0, total: 1 });
+    expect(entryState({ sets })).toBe('untouched');
+    expect(entryState({ sets: [wu('a', 20, 10, true), set('b', 80, 5, true)] })).toBe('done');
+  });
+  it('new set weight and prefill ignore warm-up weights', () => {
+    expect(weightForNewSet([set('b', 80, 5), wu('a', 20, 10)])).toBe(80);
+    expect(nextPrefillSetId([wu('a', 20, 10), set('b', null, null)], 'a')).toBeNull();
+  });
+});
+
+describe('rest alert threshold', () => {
+  const start = 1_000_000;
+  const at = (sec: number) => start + sec * 1000;
+  it('is 180 seconds', () => {
+    expect(REST_ALERT_SECONDS).toBe(180);
+    expect(isRestAlert(179)).toBe(false);
+    expect(isRestAlert(180)).toBe(true);
+  });
+  it('beeps when just crossed while visible', () => {
+    expect(shouldBeepAlert({ startAt: start, now: at(179.9), hidden: false, alreadyHandled: false })).toBe(false);
+    expect(shouldBeepAlert({ startAt: start, now: at(180.3), hidden: false, alreadyHandled: false })).toBe(true);
+  });
+  it('is once only', () => {
+    expect(shouldBeepAlert({ startAt: start, now: at(180.5), hidden: false, alreadyHandled: true })).toBe(false);
+  });
+  it('no beep if hidden at any point since start', () => {
+    expect(
+      shouldBeepAlert({ startAt: start, now: at(180.3), hidden: false, hiddenSinceStart: true, alreadyHandled: false }),
+    ).toBe(false);
+  });
+  it('no beep when hidden or noticed late', () => {
+    expect(shouldBeepAlert({ startAt: start, now: at(180.3), hidden: true, alreadyHandled: false })).toBe(false);
+    expect(shouldBeepAlert({ startAt: start, now: at(240), hidden: false, alreadyHandled: false })).toBe(false);
   });
 });

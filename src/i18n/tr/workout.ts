@@ -23,6 +23,8 @@ export const workout = {
   'workout.set.deleteTitle': 'Seti sil',
   'workout.set.deleteAria': 'Set {n}: sil',
   'workout.addSet': '+ Set ekle',
+  'workout.addWarmup': '+ Isınma',
+  'workout.set.deleteWarmupAria': 'Isınma {n}: sil',
   'workout.addExercise': '+ Egzersiz ekle',
   'workout.pick.addTitle': 'Egzersiz ekle',
   'workout.swap.title': 'Egzersiz değiştirilsin mi?',
@@ -50,6 +52,7 @@ export const workout = {
   'workout.state.partial': 'Devam ediyor',
   'workout.state.done': 'Tamam',
   'workout.rest.title': 'Dinlenme',
+  'workout.rest.alert': 'Dinlenme 3:00+ · Sıradaki set!',
   'workout.rest.reset': 'Sıfırla',
   'workout.rest.stop': 'Durdur',
 } as const satisfies Record<`workout.${string}`, Message>;

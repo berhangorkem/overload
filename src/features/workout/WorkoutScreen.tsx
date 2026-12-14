@@ -17,6 +17,7 @@ import { formatDate, formatDuration, sessionTitle } from '../../domain/format';
 import {
   addEntry,
   addSet,
+  addWarmupSet,
   moveEntry,
   removeEntry,
   removeSet,
@@ -233,7 +234,7 @@ export function WorkoutScreen(): React.JSX.Element {
         const idx = history.findIndex((h) => h.sessionId === done.id);
         if (idx < 0) continue;
         const previous = computeRecords(exerciseId, history.slice(0, idx));
-        records.push(...findNewRecords(previous, history[idx]));
+        records.push(...findNewRecords(previous, history[idx]).filter((r) => r.kind !== 'maxE1RM'));
       }
       if (records.length > 0) {
         const names = [...new Set(records.map((r) => nameOf(r.exerciseId)))];
@@ -335,6 +336,7 @@ export function WorkoutScreen(): React.JSX.Element {
                   return addSet(s, entry.id, { weightKg: cur ? weightForNewSet(cur.sets) : null });
                 })
               }
+              onAddWarmup={() => apply((s) => addWarmupSet(s, entry.id))}
               onRemoveSet={(setId) => apply((s) => removeSet(s, entry.id, setId))}
               onSwap={(ex) => apply((s) => swapEntryExercise(s, entry.id, ex.id))}
               onNote={(note) => apply((s) => setEntryNote(s, entry.id, note))}
