@@ -1534,3 +1534,168 @@ All intensity values are `''`. No migration for existing installs is needed (app
 
 ### 10.6 Icons redo (icon design agent; owns `src/features/exercises/ExerciseIcon.tsx` only)
 - The current muscle-group icons look poor. Redesign them as a coherent, recognizable set (consistent stroke width, 24×24 grid, rounded caps, currentColor), legible at 20–28px on the dark theme. Same exported signature.
+
+## 11. v1.3 changes (user feedback after real-phone use) — overrides earlier sections where they conflict
+
+### 11.1 Warm-up sets (A, B, C)
+- `SetLog` gets an optional field **`warmup?: boolean`** (absent/false = working set). No Dexie version bump (not indexed). Backup validation (`src/data/backup.ts`) must accept it (boolean or absent) and reject other types.
+- **Warm-up sets never count**: `doneSets`, `entryMetrics`, `sessionStats` (set counts), `computeRecords`/`findNewRecords`, `progressionHint`, "last time" lines, progress history and adherence all ignore sets with `warmup === true`. Add tests.
+- `sessionOps`: `addSet(s, entryId, { warmup: true })` already works via `partial`; add `addWarmupSet(s, entryId)` that inserts the warm-up set **after the last existing warm-up set (i.e. before all working sets)**, prefilled from the previous warm-up set if any, else empty. Removing works as for normal sets.
+- Workout UI (B): on each exercise, a small secondary button **"+ Isınma" / "+ Warm-up"** next to "+ Set". Warm-up rows are listed first, labelled **"I"** (instead of the set number) with a muted style; working sets keep numbering 1, 2, 3… The ✓ on a warm-up set also starts/restarts the rest stopwatch. Ghost/placeholder values for warm-up rows come only from earlier warm-up rows, never from last session's working sets.
+- Session detail (C): warm-up sets shown muted with "I" label; set counts exclude them.
+
+### 11.2 Remove estimated 1RM from the UI (C)
+- Remove e1RM everywhere visible: Progress metric toggle (keep only "En ağır set" / top weight and, if present, the other non-volume metric), PR list's e1RM row, session detail e1RM line. Delete unused i18n keys in C's namespaces. Domain may keep `epley1RM`/`bestE1RM` internally (no type churn); A does not need to change anything for this.
+
+### 11.3 Progress: collapsed regions (C)
+- Default view becomes **"Bölgeler"** (stored preference still wins if the user chose one).
+- In both views every section is an **accordion, collapsed by default**: header row = icon (Muscles view) / weekday (Days view), section name, exercise count, chevron. Tap to expand/collapse; multiple can be open. Expanded set is remembered in localStorage (`overload.progressOpen.<view>`).
+- While the search box has text, all sections with matches are shown expanded (without changing the remembered set); clearing search restores it.
+- Header rows are ≥ 48px tall, full-width tap target, `aria-expanded`.
+
+### 11.4 Rest stopwatch 3-minute alert (B)
+- Constant `REST_ALERT_SECONDS = 180`. When the running stopwatch reaches 3:00: the bar switches to an alert style (danger/warn color, text "Dinlenme 3:00+ · Sıradaki set!" / "Rest 3:00+ · Next set!"), a short beep plays once (Web Audio oscillator, ~0.25 s, two pulses), and `navigator.vibrate?.(200)` is called (Android only; iOS ignores). Fires once per rest period; a new ✓ resets it.
+- iOS requires audio unlock: create/resume a single shared `AudioContext` inside the ✓ tap handler (user gesture) so the later beep can play. If audio fails, fail silently.
+- If the app was in the background when 3:00 passed, do **not** beep on return; just show the alert style.
+- No push / lock-screen notifications (not possible for an iOS PWA without a server — decided by the user).
+
+### 11.5 Icons from an open icon set (icon agent; owns `src/features/exercises/ExerciseIcon.tsx` + the attribution line spec below)
+- Replace the hand-drawn icons with icons from **game-icons.net** (CC BY 3.0, source repo github.com/game-icons/icons). Pick one icon per MuscleGroup that clearly reads as that body part / exercise (chest, shoulders, back, biceps, triceps, legs, abs, other). Embed the SVG path data inline (no runtime fetch, no new dependency), viewBox `0 0 512 512`, `fill="currentColor"`, same exported signature `ExerciseIcon({ group, size })`.
+- Record each chosen icon's name and author in a comment at the top of the file.
+- Attribution (C renders it): Settings, at the bottom in the "Hakkında"/about area, a muted line "İkonlar: game-icons.net (CC BY 3.0)" / "Icons: game-icons.net (CC BY 3.0)" linking to https://game-icons.net. README gets the same line (orchestrator).
+
+## 12. v1.3b — Exercise equipment variants (user request) — overrides earlier sections where they conflict
+
+The same movement is done with different equipment (e.g. Incline Press: barbell / dumbbell / machine / Smith). Each variant is a **separate exercise** (own history, progress and records — kg are not comparable across equipment), linked by a shared `family`.
+
+### 12.1 Data model (A)
+- `export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'smith' | 'cable';`
+- `Exercise` gains `family?: string` (movement key, shared by variants) and `equipment?: Equipment`. Both optional (user-created exercises may omit them; then family = none).
+- `EQUIPMENT_LABEL: Record<Equipment, string>` in `src/domain/` = `{ barbell: 'Barbell', dumbbell: 'Dumbbell', machine: 'Machine', smith: 'Smith', cable: 'Cable' }` — English in both UI languages (exercise naming rule).
+- Domain helpers (A, pure, tested):
+  - `variantsOf(ex: Exercise, all: Exercise[]): Exercise[]` — non-deleted exercises with the same `family`, ordered by EQUIPMENT order above; `[ex]` if no family.
+  - `exerciseLabel(ex: Exercise, all: Exercise[]): { name: string; equipment: string | null }` — `equipment` is the EQUIPMENT_LABEL only when the family has ≥ 2 non-deleted variants, else null. UI renders `name` and, if present, a muted "· Dumbbell" suffix/chip.
+- Repository: create/update exercise accept and validate `equipment` (one of the union) and `family` (non-empty string ≤ 60). Backup validation accepts both (absent or valid), rejects others.
+
+### 12.2 Seed v2 + upgrade of existing data (A) — the user has real data on the phone: must be lossless
+- `SEED_VERSION = 2`. Fresh installs seed v2 directly.
+- Existing installs with `seedVersion === 1`: on open, run a one-time **upgrade** (both Dexie and Memory repos, in one transaction): for each seed exercise id below that still exists, set `family`/`equipment` **only if absent** (never rename, never touch user-edited fields otherwise); insert the new variant exercises whose ids don't exist yet; set `seedVersion = 2`. Never modify sessions, program, or user-created exercises. Idempotent. Tests: upgrade on a populated v1 DB keeps all sessions/program/exercises identical except the added fields + new rows.
+- Existing seed exercises → family / equipment (current program keeps pointing to these ids):
+  | id | family | equipment |
+  |---|---|---|
+  | plate-loaded-chest-press | chest-press | machine |
+  | smith-low-incline-press | incline-press | smith |
+  | chest-fly-machine | chest-fly | machine |
+  | shoulder-press-machine | shoulder-press | machine |
+  | lateral-raise | lateral-raise | dumbbell |
+  | cable-rear-delt-fly | rear-delt-fly | cable |
+  | triceps-pushdown | triceps-pushdown | cable |
+  | overhead-rope-extension | overhead-extension | cable |
+  | lat-pulldown | lat-pulldown | cable |
+  | plate-loaded-wide-grip-row | wide-grip-row | machine |
+  | cable-row | cable-row | cable |
+  | incline-dumbbell-curl | incline-curl | dumbbell |
+  | dumbbell-curl (Preacher Curl) | preacher-curl | dumbbell |
+  | hammer-curl | hammer-curl | dumbbell |
+  | leg-press, leg-press-high-feet | leg-press | machine |
+  | leg-extension | leg-extension | machine |
+  | lying-leg-curl | lying-leg-curl | machine |
+  | hip-adduction | hip-adduction | machine |
+  | hip-abduction | hip-abduction | machine |
+  | cable-crunch | cable-crunch | cable |
+- New variant exercises (id = `<family>-<equipment>`, name = the family's display name, same muscleGroup as its family):
+  - chest-press (name "Chest Press", chest): barbell, dumbbell, smith
+  - incline-press ("Incline Press", chest): barbell, dumbbell, machine
+  - chest-fly ("Chest Fly", chest): cable, dumbbell
+  - shoulder-press ("Shoulder Press", shoulders): barbell, dumbbell, smith
+  - lateral-raise ("Lateral Raise", shoulders): cable, machine
+  - rear-delt-fly ("Rear Delt Fly", shoulders): machine, dumbbell
+  - overhead-extension ("Overhead Extension", triceps): dumbbell
+  - lat-pulldown ("Lat Pulldown", back): machine
+  - wide-grip-row ("Wide Grip Row", back): barbell
+  - preacher-curl ("Preacher Curl", biceps): barbell, machine
+  - hammer-curl ("Hammer Curl", biceps): cable
+  - hip-adduction ("Hip Adduction", legs): cable
+  - hip-abduction ("Hip Abduction", legs): cable
+  (leg-press-high-feet keeps its own name; it shares the leg-press family but has the same equipment — `exerciseLabel` still shows no confusing duplicate because names differ.)
+
+### 12.3 Workout: switch variant (B)
+- On the exercise card, if `variantsOf(...)` has ≥ 2 entries, show a compact chip with the current equipment ("Smith ▾"). Tap → BottomSheet "Çeşit" / "Variant" listing all variants (ExerciseIcon with `exercise`, label, last-time line "Son: 80 kg × 6" or "Henüz yok"). Selecting swaps the entry for this session via `swapEntryExercise` (same duplicate rules as alternatives; done working sets → confirm like a swap).
+- In the sheet, a checkbox **"Programda da bunu kullan"** / "Use this in the program too" (default off): if checked and the entry came from a program item, also update that program item's `exerciseId` (programOps / repository) so future sessions use the variant.
+- Exercise picker (B): each variant is its own row shown as name + muted equipment suffix; search matches the equipment label too. Creating a custom exercise: optional equipment select (none / 5 options); no family.
+- Program day editor (B): items show the equipment suffix; the item editor has the same variant chip/sheet to change the item's exercise to a sibling variant.
+- Today list (B): show the equipment suffix.
+
+### 12.4 Progress / history labels (C)
+- Everywhere an exercise name is shown in progress, exercise progress screen title, PR list, history session detail: use `exerciseLabel` → name + muted "· Dumbbell" suffix. Each variant is its own row in Progress (Muscles view: within the group, sort by name then EQUIPMENT order; Days view: program order as before).
+- Remove the game-icons attribution line from Settings (icons are now drawn in-house).
+
+### 12.5 Icons (icon agent)
+- `ExerciseIcon(p: { group: MuscleGroup; exercise?: { family?: string; equipment?: Equipment }; size?: number })` — pictogram of a figure performing the movement (pose from `family`) with an interchangeable equipment layer (from `equipment`); unknown family → group fallback. B and C pass `exercise={ex}` wherever an Exercise object is at hand.
+
+### 12.6 Group variants under their movement (user follow-up) (B, C)
+Listing every variant as its own flat row is noisy. Wherever exercises are **listed for browsing/choosing**, show **one row per family**; a family with ≥ 2 variants expands inline (chevron, `aria-expanded`) to its variant rows. Single-variant families / no-family exercises behave as plain rows.
+- **Progress, Muscles view (C):** family row = icon (default/most-recently-used variant), family name, "Son: …" of the most recently performed variant (with its equipment suffix) or "Henüz yok", trend arrow; expanded → one sub-row per variant (equipment label, last top set or muted "Henüz yok"), logged variants first then the rest in equipment order; tapping a sub-row opens that variant's progress screen. Family rows collapsed by default; search matching a family name or an equipment label auto-expands it. Days view unchanged (program items are a single concrete variant).
+- **Exercise picker (B):** one row per family; tapping a multi-variant family expands equipment choices (chips or sub-rows with icon + equipment label); tapping one selects that exact exercise. Duplicate/disabled rules apply per variant. Search on an equipment label shows the family expanded with matches.
+- Variant sheet on the workout card and program item editor stay as in §12.3 (already per-family).
+- Session detail / history keep showing the concrete variant name + suffix.
+
+## 13. v1.3c — Fill the exercise library per region (user request)
+
+The library only held the user's program (+ variants). Add the common gym exercises missing per region so the picker and Progress cover a normal gym. Names English, short; each row is a family with the listed equipment variants (id = `<family>-<equipment>`, or `<family>` for single-variant bodyweight families → use `<family>-bodyweight`).
+
+### 13.1 New equipment value (A)
+- `Equipment` gains **`'bodyweight'`** (label "Bodyweight"), order: barbell, dumbbell, machine, smith, cable, bodyweight. For bodyweight sets the weight field means **added weight** (0 allowed) — no UI change needed.
+
+### 13.2 New families (A seed; icon agent pictograms)
+| region | family key | name | equipment |
+|---|---|---|---|
+| chest | decline-press | Decline Press | barbell, dumbbell, machine, smith |
+| chest | dips | Dips | bodyweight, machine |
+| chest | push-up | Push-up | bodyweight |
+| shoulders | front-raise | Front Raise | dumbbell, cable |
+| shoulders | upright-row | Upright Row | barbell, cable |
+| shoulders | face-pull | Face Pull | cable |
+| shoulders | arnold-press | Arnold Press | dumbbell |
+| back | pull-up | Pull-up | bodyweight, machine |
+| back | chin-up | Chin-up | bodyweight |
+| back | bent-over-row | Bent Over Row | barbell, dumbbell, smith |
+| back | t-bar-row | T-Bar Row | machine |
+| back | straight-arm-pulldown | Straight Arm Pulldown | cable |
+| back | deadlift | Deadlift | barbell |
+| back | back-extension | Back Extension | bodyweight, machine |
+| back | shrug | Shrug | barbell, dumbbell, machine, smith |
+| biceps | biceps-curl | Biceps Curl | barbell, dumbbell, cable, machine |
+| biceps | concentration-curl | Concentration Curl | dumbbell |
+| triceps | skull-crusher | Skull Crusher | barbell, dumbbell |
+| triceps | close-grip-press | Close Grip Press | barbell, smith |
+| triceps | kickback | Kickback | dumbbell, cable |
+| legs | squat | Squat | barbell, dumbbell, smith |
+| legs | hack-squat | Hack Squat | machine |
+| legs | lunge | Lunge | dumbbell, barbell |
+| legs | bulgarian-split-squat | Bulgarian Split Squat | dumbbell, smith |
+| legs | romanian-deadlift | Romanian Deadlift | barbell, dumbbell |
+| legs | seated-leg-curl | Seated Leg Curl | machine |
+| legs | hip-thrust | Hip Thrust | barbell, machine, smith |
+| legs | glute-kickback | Glute Kickback | cable, machine |
+| legs | standing-calf-raise | Standing Calf Raise | machine, smith |
+| legs | seated-calf-raise | Seated Calf Raise | machine |
+| abs | hanging-leg-raise | Hanging Leg Raise | bodyweight |
+| abs | crunch | Crunch | bodyweight, machine |
+| abs | ab-wheel | Ab Wheel | bodyweight |
+
+### 13.3 Seed versioning (A)
+- `SEED_VERSION = 3`. Generalize the upgrade: on open, if `seedVersion < SEED_VERSION` (and ≥ 1), run the same lossless step (fill absent family/equipment on known seed ids, insert seed ids that don't exist at all — tombstones count as existing — never touch sessions/program/user exercises), then set seedVersion = SEED_VERSION. v1→3 and v2→3 both work; tests for both. Fresh installs seed v3 directly. None of the new exercises go into the program.
+- Name collisions with user-created exercises (same name, no equipment, e.g. a custom "Squat"): insert the seed variant anyway (the duplicate-name rule is for user input; seed rows bypass it) — and test that this doesn't break later renames of the user's exercise.
+
+### 13.4 Icons (icon agent)
+- A pose for every new family (+ equipment layer incl. a new `bodyweight` = no equipment / just the bar or bench the pose implies). Hanging poses (pull-up, chin-up, hanging leg raise) hang from a bar. Same style rules as §12.5; contact sheet as before.
+
+### 12.7 Merge variants into "Alternatifler" (user follow-up) (B)
+Variants and manual alternatives were two separate places, and for exercises like Chest Press the alternatives list was empty while the variants already are the natural alternatives. Merge them:
+- **One sheet**, titled "Alternatifler" / "Alternatives", opened from both the card's ⋯ menu "Alternatif" item and the equipment chip ("Machine ▾"; chip still only when the family has ≥ 2 variants).
+  - Section 1 **"Çeşitler" / "Variants"** — the family's other variants (current one marked ✓, disabled-if-in-session, last-time line), plus the "Programda da bunu kullan" checkbox (as §12.3).
+  - Section 2 **"Diğer alternatifler" / "Other alternatives"** — the manual `alternativeIds` (as before). Only shown when non-empty; section headers only when both sections exist.
+  - Empty state only if both are empty.
+- **Program item editor:** the "Alternatifler" field lists the family variants automatically (read-only rows with equipment label, tap = switch the item to that variant, same as the chip) followed by the manual alternatives with add/remove as before. Never store variants in `alternativeIds`; when adding a manual alternative, exclude same-family variants from the picker.
+- Remove the separate variant-only sheet if it becomes redundant (keep `VariantChip` as the opener).
