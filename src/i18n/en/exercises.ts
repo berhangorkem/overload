@@ -6,4 +6,6 @@ export const exercises: Messages<typeof tr> = {
   'exercises.new': '+ New exercise: "{name}"',
   'exercises.chooseGroup': 'Choose muscle group',
   'exercises.none': 'No exercises found.',
+  'exercises.equipment': 'Equipment (optional)',
+  'exercises.equipment.none': 'None',
 };

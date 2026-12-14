@@ -18,7 +18,7 @@ export function repoErrorText(t: TFunction, e: unknown): string {
         if (e.message === 'NAME_DUPLICATE') return t('common.error.nameDuplicate');
         if (e.message === 'INVALID_REST_SECONDS') return t('common.error.invalidRest');
         if (e.message.includes('ALTERNATIVE')) return t('common.error.invalidAlternatives');
-        if (['INVALID_TARGETS', 'INVALID_LANGUAGE', 'INVALID_INCREMENT'].includes(e.message)) {
+        if (['INVALID_TARGETS', 'INVALID_LANGUAGE', 'INVALID_INCREMENT', 'INVALID_EQUIPMENT', 'INVALID_FAMILY'].includes(e.message)) {
           return t('common.error.invalidInput');
         }
         return t('common.error.generic');

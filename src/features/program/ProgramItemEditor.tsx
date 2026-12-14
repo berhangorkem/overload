@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import type { Exercise, ProgramItem } from '../../data';
@@ -6,6 +6,9 @@ import { useRepository } from '../../data';
 import { toast } from '../../components/ui/toast';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
+import { exerciseLabelText } from '../exercises/exerciseSearch';
+import { ExerciseName } from '../exercises/ExerciseName';
+import { VariantChip, VariantSheet } from '../exercises/VariantSheet';
 import { validateProgramItem } from '../../domain/programOps';
 import { repoErrorText, useT } from '../../i18n';
 import { NumberStepper } from '../workout/NumberStepper';
@@ -38,12 +41,18 @@ function EditorBody(p: {
   const [draft, setDraft] = useState<ProgramItem>(p.item);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pickAlt, setPickAlt] = useState(false);
+  const [variantOpen, setVariantOpen] = useState(false);
+  const allEx = useMemo(() => Array.from(p.exercises.values()), [p.exercises]);
   const repo = useRepository();
-  const altIds = p.exercise?.alternativeIds ?? [];
+
+  // everything below derives from the draft exercise, so it follows a variant switch
+  const draftEx = p.exercises.get(draft.exerciseId) ?? (draft.exerciseId === p.item.exerciseId ? p.exercise : undefined);
+  const altIds = draftEx?.alternativeIds ?? [];
+  const title = draftEx ? exerciseLabelText(draftEx, allEx) : p.name;
 
   const saveAlts = (ids: string[]): void => {
     repo
-      .updateExercise(p.item.exerciseId, { alternativeIds: ids })
+      .updateExercise(draft.exerciseId, { alternativeIds: ids })
       .catch((e) => toast(repoErrorText(t, e), { kind: 'error' }));
   };
 
@@ -51,8 +60,13 @@ function EditorBody(p: {
   const patch = (x: Partial<ProgramItem>): void => setDraft((d) => ({ ...d, ...x }));
 
   return (
-    <BottomSheet open title={p.name} onClose={p.onClose}>
+    <BottomSheet open title={title} onClose={p.onClose}>
       <div className="stack">
+        {draftEx && allEx.length > 0 && (
+          <div className="row" style={{ alignItems: 'center' }}>
+            <VariantChip exercise={draftEx} all={allEx} onClick={() => setVariantOpen(true)} />
+          </div>
+        )}
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('program.editor.sets')}</span>
           <NumberStepper
@@ -107,8 +121,10 @@ function EditorBody(p: {
             return (
               <div key={id} className={styles.orderRow}>
                 <div className={styles.orderMain} style={{ cursor: 'default' }}>
-                  <ExerciseIcon group={ex?.muscleGroup ?? 'other'} />
-                  <span className={styles.itemName}>{name}</span>
+                  <ExerciseIcon group={ex?.muscleGroup ?? 'other'} exercise={ex} size={32} />
+                  <span className={styles.itemName}>
+                    <ExerciseName exercise={ex} all={allEx} fallback={name} />
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -142,10 +158,22 @@ function EditorBody(p: {
           {t('program.editor.remove')}
         </button>
       </div>
+      {draftEx && (
+        <VariantSheet
+          open={variantOpen}
+          current={draftEx}
+          all={allEx}
+          onSelect={(ex) => {
+            setVariantOpen(false);
+            patch({ exerciseId: ex.id });
+          }}
+          onClose={() => setVariantOpen(false)}
+        />
+      )}
       <ExercisePicker
         open={pickAlt}
         title={t('program.editor.alternatives')}
-        excludeIds={[p.item.exerciseId, ...altIds]}
+        excludeIds={[draft.exerciseId, ...altIds]}
         onPick={(ex) => {
           setPickAlt(false);
           saveAlts([...altIds, ex.id]);

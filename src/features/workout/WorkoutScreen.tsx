@@ -26,6 +26,9 @@ import {
   updateSet,
 } from '../../domain/sessionOps';
 import { repoErrorText, useT } from '../../i18n';
+import { variantsOf } from '../../domain/variants';
+import { updateProgramItem } from '../../domain/programOps';
+import { exerciseLabelText } from '../exercises/exerciseSearch';
 import { ExercisePicker } from '../exercises/ExercisePicker';
 import { ExerciseEntryCard } from './ExerciseEntryCard';
 import { FinishSheet } from './FinishSheet';
@@ -126,7 +129,16 @@ export function WorkoutScreen(): React.JSX.Element {
     for (const e of exercises ?? []) m.set(e.id, e);
     return m;
   }, [exercises]);
-  const nameOf = (id: string): string => exById.get(id)?.name ?? id;
+  const nameOf = (id: string): string => {
+    const ex = exById.get(id);
+    return ex ? exerciseLabelText(ex, exercises ?? []) : id;
+  };
+  const cardName = (id: string): string => {
+    const ex = exById.get(id);
+    if (!ex) return id;
+    // the variant chip already shows the equipment
+    return ex.equipment && variantsOf(ex, exercises ?? []).length >= 2 ? ex.name : nameOf(id);
+  };
   const groupOf = (id: string): MuscleGroup => exById.get(id)?.muscleGroup ?? 'other';
 
   // ---- clock ----
@@ -188,6 +200,27 @@ export function WorkoutScreen(): React.JSX.Element {
       </div>
     );
   }
+  /** `expected`: exercise ids the program item may currently point to (entry's original / current exercise). */
+  const setProgramVariant = async (
+    itemId: string | null,
+    exerciseId: string,
+    expected: string[],
+  ): Promise<void> => {
+    const dayKey = session?.dayKey;
+    if (!itemId || !dayKey) return;
+    try {
+      const day = await repo.getProgramDay(dayKey);
+      const item = day.items.find((i) => i.id === itemId);
+      if (!item || !expected.includes(item.exerciseId)) {
+        toast(t('workout.variant.programChanged'), { kind: 'error' });
+        return;
+      }
+      await repo.saveProgramDay(updateProgramItem(day, itemId, { exerciseId }));
+    } catch (e) {
+      toast(repoErrorText(t, e), { kind: 'error' });
+    }
+  };
+
   if (!session || !exercises) return <div className="screen" />;
 
   const completed = session.status === 'completed';
@@ -319,8 +352,12 @@ export function WorkoutScreen(): React.JSX.Element {
             <ExerciseEntryCard
               key={entry.id}
               entry={entry}
-              name={nameOf(entry.exerciseId)}
+              name={cardName(entry.exerciseId)}
               group={groupOf(entry.exerciseId)}
+              exercise={exById.get(entry.exerciseId)}
+              allExercises={exercises}
+              sessionId={sessionId}
+              canUseInProgram={entry.programItemId !== null && session.dayKey !== null}
               alternatives={alternatives}
               excludeIds={entries.map((e) => e.exerciseId)}
               originalName={entry.originalExerciseId ? nameOf(entry.originalExerciseId) : null}
@@ -338,7 +375,14 @@ export function WorkoutScreen(): React.JSX.Element {
               }
               onAddWarmup={() => apply((s) => addWarmupSet(s, entry.id))}
               onRemoveSet={(setId) => apply((s) => removeSet(s, entry.id, setId))}
-              onSwap={(ex) => apply((s) => swapEntryExercise(s, entry.id, ex.id))}
+              onSwap={(ex, useInProgram) => {
+                apply((s) => swapEntryExercise(s, entry.id, ex.id));
+                if (useInProgram)
+                  void setProgramVariant(entry.programItemId, ex.id, [
+                    entry.exerciseId,
+                    ...(entry.originalExerciseId ? [entry.originalExerciseId] : []),
+                  ]);
+              }}
               onNote={(note) => apply((s) => setEntryNote(s, entry.id, note))}
               onMove={(dir) => apply((s) => moveEntry(s, entry.id, dir))}
               onRemove={() => {

@@ -16,6 +16,7 @@ import {
 } from '../../domain/programOps';
 import { repoErrorText, useT } from '../../i18n';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
+import { ExerciseName } from '../exercises/ExerciseName';
 import { ExercisePicker } from '../exercises/ExercisePicker';
 import { useFlushOnHide } from '../workout/useFlushOnHide';
 import { formatTarget } from '../workout/workoutHelpers';
@@ -199,8 +200,19 @@ export function ProgramDayScreen(): React.JSX.Element {
               <div key={item.id} className="list-item" style={{ padding: 0 }}>
                 <button type="button" className={styles.rowBtn} onClick={() => setEditingId(item.id)}>
                   <span className={styles.itemName} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <ExerciseIcon group={exById.get(item.exerciseId)?.muscleGroup ?? 'other'} />
-                    {nameOf.get(item.exerciseId) ?? item.exerciseId}
+                    <ExerciseIcon
+                      group={exById.get(item.exerciseId)?.muscleGroup ?? 'other'}
+                      exercise={exById.get(item.exerciseId)}
+                      size={32}
+                    />
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <ExerciseName
+                        exercise={exById.get(item.exerciseId)}
+                        all={exercises ?? []}
+                        fallback={item.exerciseId}
+                        ellipsis
+                      />
+                    </span>
                   </span>
                   <span className="muted small">{formatTarget(item)}</span>
                 </button>

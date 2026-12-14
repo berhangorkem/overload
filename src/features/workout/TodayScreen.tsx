@@ -8,6 +8,7 @@ import { toast } from '../../components/ui/toast';
 import { useRepoQuery, useRepository } from '../../data';
 import type { DayKey, Exercise, LastPerformance } from '../../data';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
+import { ExerciseName } from '../exercises/ExerciseName';
 import { progressionHint } from '../../domain/calc';
 import { dayKeyForDate, dayLabel } from '../../domain/dates';
 import {
@@ -153,8 +154,14 @@ export function TodayScreen(): React.JSX.Element {
                 <div key={item.id} className={styles.previewItem}>
                   <div className={styles.grow}>
                     <div className={styles.itemName} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <ExerciseIcon group={exById.get(item.exerciseId)?.muscleGroup ?? 'other'} />
-                      <span>{exById.get(item.exerciseId)?.name ?? ''}</span>
+                      <ExerciseIcon
+                        group={exById.get(item.exerciseId)?.muscleGroup ?? 'other'}
+                        exercise={exById.get(item.exerciseId)}
+                        size={32}
+                      />
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                        <ExerciseName exercise={exById.get(item.exerciseId)} all={exercises.data ?? []} ellipsis />
+                      </span>
                     </div>
                     <div className="muted small">{formatTarget(item)}</div>
                     {last && last.sets.length > 0 && (

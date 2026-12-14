@@ -56,4 +56,10 @@ export const workout: Messages<typeof tr> = {
   'workout.rest.alert': 'Rest 3:00+ · Next set!',
   'workout.rest.reset': 'Reset',
   'workout.rest.stop': 'Stop',
+  'workout.variant.title': 'Variant',
+  'workout.variant.aria': 'Change variant: {name}',
+  'workout.variant.last': 'Last: {sets}',
+  'workout.variant.noHistory': 'None yet',
+  'workout.variant.useInProgram': 'Use this in the program too',
+  'workout.variant.programChanged': 'The program changed in the meantime; it was not updated.',
 };

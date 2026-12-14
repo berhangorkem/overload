@@ -360,3 +360,34 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.variantChip {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 40%;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+}
+.variantChipFace {
+  display: block;
+  min-height: 28px;
+  line-height: 26px;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

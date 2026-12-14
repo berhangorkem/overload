@@ -6,15 +6,22 @@ import { formatDateShort, formatKg, formatSets } from '../../domain/format';
 import { useT } from '../../i18n';
 import { ExerciseIcon } from '../exercises/ExerciseIcon';
 import { ExercisePicker } from '../exercises/ExercisePicker';
+import { ExerciseName } from '../exercises/ExerciseName';
+import { VariantChip, VariantSheet } from '../exercises/VariantSheet';
 import { useFlushOnHide } from './useFlushOnHide';
 import { SetRow } from './SetRow';
-import { formatTarget, placeholderForSet, setLabel, workingCounts } from './workoutHelpers';
+import { formatTarget, placeholderForSet, setLabel } from './workoutHelpers';
 import styles from './workout.module.css';
 
 export function ExerciseEntryCard(p: {
   entry: SessionEntry;
   name: string;
   group: MuscleGroup;
+  exercise: Exercise | undefined;
+  allExercises: Exercise[];
+  sessionId: string;
+  /** entry came from a program item that can be re-pointed */
+  canUseInProgram: boolean;
   alternatives: Exercise[];
   excludeIds: string[];
   originalName: string | null;
@@ -27,7 +34,7 @@ export function ExerciseEntryCard(p: {
   onAddSet: () => void;
   onAddWarmup: () => void;
   onRemoveSet: (setId: string) => void;
-  onSwap: (exercise: Exercise) => void;
+  onSwap: (exercise: Exercise, useInProgram?: boolean) => void;
   onNote: (note: string) => void;
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
@@ -38,16 +45,18 @@ export function ExerciseEntryCard(p: {
   const [noteOpen, setNoteOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [altOpen, setAltOpen] = useState(false);
-  const [pendingSwap, setPendingSwap] = useState<Exercise | null>(null);
+  const [variantOpen, setVariantOpen] = useState(false);
+  const [pendingSwap, setPendingSwap] = useState<{ ex: Exercise; useInProgram: boolean } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [deleteSetId, setDeleteSetId] = useState<string | null>(null);
 
-  const hasDone = workingCounts(entry.sets).done > 0;
-  const chooseSwap = (ex: Exercise): void => {
+  const hasDone = entry.sets.some((x) => x.done); // warm-ups count too
+  const chooseSwap = (ex: Exercise, useInProgram = false): void => {
     setAltOpen(false);
     setPickerOpen(false);
-    if (hasDone) setPendingSwap(ex);
-    else p.onSwap(ex);
+    setVariantOpen(false);
+    if (hasDone) setPendingSwap({ ex, useInProgram });
+    else p.onSwap(ex, useInProgram);
   };
 
   return (
@@ -55,10 +64,11 @@ export function ExerciseEntryCard(p: {
       <div className={styles.cardHead}>
         <div className={styles.nameRow}>
           <div style={{ paddingTop: 12 }}>
-            <ExerciseIcon group={p.group} />
+            <ExerciseIcon group={p.group} exercise={p.exercise} size={32} />
           </div>
           <div className={styles.name}>{p.name}</div>
         </div>
+        <VariantChip exercise={p.exercise} all={p.allExercises} onClick={() => setVariantOpen(true)} />
         <button
           type="button"
           className={`btn btn-icon btn-ghost ${styles.menuBtn}`}
@@ -180,8 +190,10 @@ export function ExerciseEntryCard(p: {
           {p.alternatives.length === 0 && <div className="muted">{t('workout.alt.none')}</div>}
           {p.alternatives.map((ex) => (
             <button key={ex.id} type="button" className={styles.pickRow} onClick={() => chooseSwap(ex)}>
-              <ExerciseIcon group={ex.muscleGroup} />
-              <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>{ex.name}</span>
+              <ExerciseIcon group={ex.muscleGroup} exercise={ex} size={32} />
+              <span style={{ marginLeft: 8, minWidth: 0, overflowWrap: 'anywhere' }}>
+                <ExerciseName exercise={ex} all={p.allExercises} />
+              </span>
             </button>
           ))}
           <button
@@ -203,17 +215,29 @@ export function ExerciseEntryCard(p: {
         confirmLabel={t('workout.swap.confirm')}
         destructive
         onConfirm={() => {
-          const ex = pendingSwap;
+          const pending = pendingSwap;
           setPendingSwap(null);
-          if (ex) p.onSwap(ex);
+          if (pending) p.onSwap(pending.ex, pending.useInProgram);
         }}
         onCancel={() => setPendingSwap(null)}
       />
+      {p.exercise && (
+        <VariantSheet
+          open={variantOpen}
+          current={p.exercise}
+          all={p.allExercises}
+          excludeIds={p.excludeIds}
+          excludeSessionId={p.sessionId}
+          programToggle={p.canUseInProgram}
+          onSelect={chooseSwap}
+          onClose={() => setVariantOpen(false)}
+        />
+      )}
       <ExercisePicker
         open={pickerOpen}
         title={t('workout.menu.alternative')}
         excludeIds={p.excludeIds}
-        onPick={chooseSwap}
+        onPick={(ex) => chooseSwap(ex)}
         onClose={() => setPickerOpen(false)}
       />
       <ConfirmSheet

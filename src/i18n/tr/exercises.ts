@@ -5,4 +5,6 @@ export const exercises = {
   'exercises.new': '+ Yeni egzersiz: "{name}"',
   'exercises.chooseGroup': 'Kas grubu seç',
   'exercises.none': 'Egzersiz bulunamadı.',
+  'exercises.equipment': 'Ekipman (isteğe bağlı)',
+  'exercises.equipment.none': 'Yok',
 } as const satisfies Record<`exercises.${string}`, Message>;
