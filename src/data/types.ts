@@ -51,6 +51,7 @@ export interface SetLog {
   reps: number | null;     // null = not entered yet
   done: boolean;           // only done sets count in any calculation
   doneAt: ISODateTime | null;
+  warmup?: boolean;        // absent/false = working set; true = warm-up (never counted anywhere)
 }
 
 export type EntrySource = 'program' | 'swap' | 'added';

@@ -154,4 +154,14 @@ describe('backupFileName', () => {
   it('uses the local date', () => {
     expect(backupFileName(new Date(2026, 11, 12, 23, 30))).toBe('overload-backup-2026-12-12.json');
   });
+
+  it('accepts warmup boolean or absent, rejects other types', () => {
+    const set = (b: any) => b.data.sessions[0].entries[0].sets[0];
+    expect(code(mutate((b) => (set(b).warmup = true)))).toBeUndefined();
+    expect(code(mutate((b) => (set(b).warmup = false)))).toBeUndefined();
+    expect(code(mutate((b) => delete set(b).warmup))).toBeUndefined();
+    expect(code(mutate((b) => (set(b).warmup = 1)))).toBeDefined();
+    expect(code(mutate((b) => (set(b).warmup = 'true')))).toBeDefined();
+    expect(code(mutate((b) => (set(b).warmup = null)))).toBeDefined();
+  });
 });

@@ -44,3 +44,7 @@ export function deepFreeze<T>(o: T): T {
   }
   return o;
 }
+
+export function mkWarmup(weightKg: number | null, reps: number | null, done = true): SetLog {
+  return { ...mkSet(weightKg, reps, done), warmup: true };
+}

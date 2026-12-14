@@ -20,7 +20,7 @@ export function epley1RM(weightKg: number, reps: number): number {
 export function doneSets(sets: SetLog[]): PerformedSet[] {
   const out: PerformedSet[] = [];
   for (const s of sets) {
-    if (s.done && s.weightKg !== null && s.reps !== null && s.reps >= 1) {
+    if (s.warmup !== true && s.done && s.weightKg !== null && s.reps !== null && s.reps >= 1) {
       out.push({ weightKg: s.weightKg, reps: s.reps });
     }
   }

@@ -29,6 +29,21 @@ export function addSet(s: WorkoutSession, entryId: string, partial?: Partial<Set
   return mapEntry(s, entryId, (e) => ({ ...e, sets: [...e.sets, newSet(partial)] }));
 }
 
+/** Insert a warm-up set after the last existing warm-up set (before all working sets). */
+export function addWarmupSet(s: WorkoutSession, entryId: string): WorkoutSession {
+  return mapEntry(s, entryId, (e) => {
+    let last = -1;
+    e.sets.forEach((x, i) => {
+      if (x.warmup === true) last = i;
+    });
+    const prev = last >= 0 ? e.sets[last] : null;
+    const set = newSet({ warmup: true, weightKg: prev?.weightKg ?? null, reps: prev?.reps ?? null });
+    const sets = [...e.sets];
+    sets.splice(last + 1, 0, set);
+    return { ...e, sets };
+  });
+}
+
 export function updateSet(
   s: WorkoutSession,
   entryId: string,

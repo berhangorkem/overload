@@ -132,6 +132,7 @@ function validateV1(raw: Obj): BackupFile {
         if (typeof set.done !== 'boolean') bad('BAD_SET');
         if (set.weightKg !== null && !(isNum(set.weightKg) && set.weightKg >= 0)) bad('BAD_SET');
         if (set.reps !== null && !(isNum(set.reps) && set.reps >= 0)) bad('BAD_SET');
+        if (set.warmup !== undefined && typeof set.warmup !== 'boolean') bad('BAD_SET');
         if (set.doneAt !== undefined && set.doneAt !== null && !isIso(set.doneAt)) bad('BAD_DATE');
       }
     }
