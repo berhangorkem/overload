@@ -7,15 +7,15 @@ import {
   compareSessionsDesc, historyFrom, isCompletedLive, lastPerformanceFrom, summariesFrom,
 } from './queries';
 import {
-  Emitter, mergeSettings, nowIso, prepareForSave, sortExercises, sortProgram, uniqueExerciseIds,
-  validateAlternatives, validateExerciseName, validateProgramDay, validateSettingsPatch,
+  Emitter, applyExercisePatch, buildNewExercise, mergeSettings, nowIso, prepareForSave, sortExercises,
+  sortProgram, uniqueExerciseIds, validateProgramDay, validateSettingsPatch,
 } from './repoShared';
-import { RepoError, type Repository } from './repository';
-import { SEED_VERSION, seedExercises, seedProgram } from './seed';
+import { RepoError, type ExerciseInput, type ExercisePatch, type Repository } from './repository';
+import { SEED_VERSION, fillSeedVariantFields, seedExercises, seedProgram, upgradeSeedExercises } from './seed';
 import {
   BACKUP_APP_ID, BACKUP_FORMAT_VERSION, DEFAULT_SETTINGS,
   type BackupFile, type DayKey, type Exercise, type ExerciseHistoryPoint, type ExerciseSummary,
-  type ImportResult, type LastPerformance, type MuscleGroup, type ProgramDay, type SettingRow,
+  type ImportResult, type LastPerformance, type ProgramDay, type SettingRow,
   type Settings, type WorkoutSession,
 } from './types';
 
@@ -64,12 +64,37 @@ export class DexieRepository implements Repository {
           return true;
         },
       );
-      if (seeded) this.emitter.emit({ table: 'all' });
+      if (seeded) {
+        this.emitter.emit({ table: 'all' });
+        return;
+      }
+      try {
+        if (await this.upgradeSeed()) this.emitter.emit({ table: 'all' });
+      } catch (err) {
+        // Never block app start: the transaction rolled back, seedVersion unchanged, retried on next open.
+        console.error('[repository] seed upgrade failed', err);
+      }
     }).catch((e) => {
       this.initPromise = null;
       throw e;
     });
     return this.initPromise;
+  }
+
+  /** Seed upgrade to SEED_VERSION (§12.2, §13.3) in a single rw transaction. Only exercises + seedVersion are written. */
+  private upgradeSeed(): Promise<boolean> {
+    return this.db.transaction('rw', [this.db.exercises, this.db.settings], () => this.upgradeSeedInTx());
+  }
+
+  /** Must run inside a rw transaction over exercises + settings. */
+  private async upgradeSeedInTx(): Promise<boolean> {
+    const settings = await this.readSettings();
+    const now = nowIso();
+    const up = upgradeSeedExercises(await this.db.exercises.toArray(), settings.seedVersion, now);
+    if (!up) return false;
+    if (up.rows.length) await this.db.exercises.bulkPut(up.rows);
+    await this.db.settings.put({ key: 'seedVersion', value: up.seedVersion, updatedAt: now });
+    return true;
   }
 
   private async writeSeed(language?: Settings['language']): Promise<void> {
@@ -108,14 +133,10 @@ export class DexieRepository implements Repository {
     });
   }
 
-  createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise> {
+  createExercise(input: ExerciseInput): Promise<Exercise> {
     return wrap(async () => {
       const ex = await this.db.transaction('rw', this.db.exercises, async () => {
-        const name = validateExerciseName(input.name, await this.liveExercises());
-        const now = nowIso();
-        const created: Exercise = {
-          id: newId(), name, muscleGroup: input.muscleGroup, createdAt: now, updatedAt: now, deletedAt: null,
-        };
+        const created = buildNewExercise(input, await this.liveExercises(), newId(), nowIso());
         await this.db.exercises.add(created);
         return created;
       });
@@ -124,22 +145,12 @@ export class DexieRepository implements Repository {
     });
   }
 
-  updateExercise(
-    id: string,
-    patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>>,
-  ): Promise<Exercise> {
+  updateExercise(id: string, patch: ExercisePatch): Promise<Exercise> {
     return wrap(async () => {
       const next = await this.db.transaction('rw', this.db.exercises, async () => {
         const cur = await this.db.exercises.get(id);
         if (!cur || cur.deletedAt !== null) throw new RepoError('NOT_FOUND', 'EXERCISE_NOT_FOUND');
-        const n: Exercise = { ...cur, updatedAt: nowIso() };
-        if (patch.name !== undefined) {
-          n.name = validateExerciseName(patch.name, (await this.liveExercises()).filter((e) => e.id !== id));
-        }
-        if (patch.muscleGroup !== undefined) n.muscleGroup = patch.muscleGroup;
-        if (patch.alternativeIds !== undefined) {
-          n.alternativeIds = validateAlternatives(id, patch.alternativeIds, await this.liveExercises());
-        }
+        const n = applyExercisePatch(cur, patch, await this.liveExercises(), nowIso());
         await this.db.exercises.put(n);
         return n;
       });
@@ -182,8 +193,14 @@ export class DexieRepository implements Repository {
         await this.db.programDays.bulkPut(seedProgram(now));
         for (const s of seedExercises(now)) {
           const cur = await this.db.exercises.get(s.id);
-          if (!cur) await this.db.exercises.put(s);
-          else if (cur.deletedAt !== null) await this.db.exercises.put({ ...cur, deletedAt: null, updatedAt: now });
+          if (!cur) {
+            await this.db.exercises.put(s);
+            continue;
+          }
+          // Field fill keeps updatedAt (no sync yet); revisit for last-write-wins sync (see seedUpgradeRows).
+          const filled = fillSeedVariantFields(cur) ?? cur;
+          if (cur.deletedAt !== null) await this.db.exercises.put({ ...filled, deletedAt: null, updatedAt: now });
+          else if (filled !== cur) await this.db.exercises.put(filled);
         }
       });
       this.emitter.emit({ table: 'all' });
@@ -356,6 +373,7 @@ export class DexieRepository implements Repository {
           await this.db.programDays.bulkAdd(d.programDays);
           await this.db.sessions.bulkAdd(d.sessions.map((s) => ({ ...s, exerciseIds: uniqueExerciseIds(s) })));
           await this.db.settings.bulkAdd(settingRows(mergeSettings(d.settings), nowIso()));
+          await this.upgradeSeedInTx(); // an older backup is brought to the current seed, like on open
         },
       );
       this.emitter.emit({ table: 'all' });

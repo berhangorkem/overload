@@ -1,7 +1,8 @@
 import { LOCALES } from '../i18n/locale';
 import { todayLocal } from '../domain/dates';
 import { validateProgramItem } from '../domain/programOps';
-import { isValidRestSeconds } from './repoShared';
+import { isEquipment } from '../domain/variants';
+import { FAMILY_MAX_LENGTH, isValidRestSeconds } from './repoShared';
 import { RepoError } from './repository';
 import {
   BACKUP_APP_ID,
@@ -64,6 +65,11 @@ function validateV1(raw: Obj): BackupFile {
   for (const e of exercises) {
     if (!isObj(e) || !isStr(e.id) || !isStr(e.name)) bad('BAD_EXERCISE');
     if (e.muscleGroup !== undefined && !MUSCLES.includes(e.muscleGroup as string)) bad('BAD_EXERCISE');
+    if (e.equipment !== undefined && !isEquipment(e.equipment)) bad('BAD_EQUIPMENT');
+    if (e.family !== undefined) {
+      const f = e.family;
+      if (!isStr(f) || f.trim() === '' || f.trim().length > FAMILY_MAX_LENGTH) bad('BAD_FAMILY');
+    }
     if (exerciseIds.has(e.id)) bad('DUPLICATE_EXERCISE');
     exerciseIds.add(e.id);
     optIso(e.createdAt, false, 'BAD_DATE');
@@ -175,9 +181,11 @@ function validateV1(raw: Obj): BackupFile {
     exportedAt: isStr(raw.exportedAt) ? raw.exportedAt : now,
     dbSchemaVersion: isNum(raw.dbSchemaVersion) ? raw.dbSchemaVersion : 1,
     data: {
-      exercises: (exercises as Obj[]).map((e) =>
-        norm({ muscleGroup: 'other', createdAt: now, ...e }),
-      ) as unknown as BackupFile['data']['exercises'],
+      exercises: (exercises as Obj[]).map((e) => {
+        const n: Obj = norm({ muscleGroup: 'other', createdAt: now, ...e });
+        if (isStr(n.family)) n.family = n.family.trim();
+        return n;
+      }) as unknown as BackupFile['data']['exercises'],
       programDays: (programDays as Obj[]).map(norm) as unknown as BackupFile['data']['programDays'],
       sessions: (sessions as Obj[]).map((s) => {
         const n = norm(s);

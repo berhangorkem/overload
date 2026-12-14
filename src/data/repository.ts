@@ -1,5 +1,5 @@
 import type {
-  BackupFile, ChangeEvent, DayKey, Exercise, ExerciseHistoryPoint, ExerciseSummary,
+  BackupFile, ChangeEvent, DayKey, Equipment, Exercise, ExerciseHistoryPoint, ExerciseSummary,
   ImportResult, LastPerformance, MuscleGroup, ProgramDay, Settings, WorkoutSession,
 } from './types';
 
@@ -12,6 +12,20 @@ export class RepoError extends Error {
   constructor(public code: RepoErrorCode, message: string) { super(message); this.name = 'RepoError'; }
 }
 
+/** Input of createExercise. `family`/`equipment` optional (§12.1). */
+export interface ExerciseInput {
+  name: string;
+  muscleGroup: MuscleGroup;
+  family?: string;       // non-empty after trim, ≤ 60 chars, else VALIDATION 'INVALID_FAMILY'
+  equipment?: Equipment; // one of EQUIPMENT, else VALIDATION 'INVALID_EQUIPMENT'
+}
+
+/** Patch of updateExercise. `undefined` = unchanged; `null` clears family/equipment. */
+export type ExercisePatch = Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>> & {
+  family?: string | null;
+  equipment?: Equipment | null;
+};
+
 export interface Repository {
   /** Opens storage and seeds on first run. Idempotent. */
   init(): Promise<void>;
@@ -21,8 +35,11 @@ export interface Repository {
   // ---- exercises ----
   listExercises(): Promise<Exercise[]>;                         // non-deleted, sorted by name (tr collation, independent of the UI language: names are data)
   getExercise(id: string): Promise<Exercise | undefined>;
-  createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise>; // VALIDATION ('NAME_BLANK' | 'NAME_DUPLICATE') if name blank or duplicate (case/diacritic-insensitive)
-  updateExercise(id: string, patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>>): Promise<Exercise>;
+  /** VALIDATION ('NAME_BLANK' | 'NAME_DUPLICATE' | 'INVALID_FAMILY' | 'INVALID_EQUIPMENT'). A name is a duplicate when another
+   *  live exercise has the same name (case/diacritic-insensitive), unless both have an equipment and the equipments
+   *  differ (equipment variants share a name, §12). */
+  createExercise(input: ExerciseInput): Promise<Exercise>;
+  updateExercise(id: string, patch: ExercisePatch): Promise<Exercise>;
 
   // ---- program ----
   getProgram(): Promise<ProgramDay[]>;                          // always 7 days, Monday→Sunday

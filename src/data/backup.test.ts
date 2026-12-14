@@ -165,3 +165,34 @@ describe('backupFileName', () => {
     expect(code(mutate((b) => (set(b).warmup = null)))).toBeDefined();
   });
 });
+
+describe('v1.3b: exercise family / equipment', () => {
+  const ex = (b: any) => b.data.exercises.find((e: { id: string }) => e.id === 'lateral-raise');
+  it('accepts valid or absent family/equipment and keeps them', () => {
+    const f = migrateBackup(valid());
+    expect(f.data.exercises.find((e) => e.id === 'lateral-raise')).toMatchObject({ family: 'lateral-raise', equipment: 'dumbbell' });
+    expect(f.data.exercises.find((e) => e.id === 'chest-press-barbell')).toMatchObject({ family: 'chest-press', equipment: 'barbell' });
+    const stripped = migrateBackup(mutate((b) => { delete ex(b).family; delete ex(b).equipment; }));
+    const lr = stripped.data.exercises.find((e) => e.id === 'lateral-raise')!;
+    expect('family' in lr).toBe(false);
+    expect('equipment' in lr).toBe(false);
+    for (const eq of ['barbell', 'dumbbell', 'machine', 'smith', 'cable']) {
+      expect(code(mutate((b) => (ex(b).equipment = eq)))).toBeUndefined();
+    }
+    expect(code(mutate((b) => (ex(b).family = 'x'.repeat(60))))).toBeUndefined();
+  });
+  it('rejects invalid equipment', () => {
+    for (const bad of ['kettlebell', 'Barbell', '', null, 1, true, ['cable']]) {
+      expect(code(mutate((b) => (ex(b).equipment = bad)))).toBe('BAD_EQUIPMENT');
+    }
+  });
+  it('rejects invalid family', () => {
+    for (const bad of ['', '   ', 'x'.repeat(61), null, 3, {}, ['a']]) {
+      expect(code(mutate((b) => (ex(b).family = bad)))).toBe('BAD_FAMILY');
+    }
+  });
+  it('JSON round-trip keeps the new fields', () => {
+    const f = migrateBackup(JSON.parse(JSON.stringify(valid())));
+    expect(f.data.exercises).toEqual(valid().data.exercises);
+  });
+});

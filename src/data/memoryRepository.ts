@@ -3,18 +3,18 @@ import { todayLocal } from '../domain/dates';
 import { newId } from '../domain/ids';
 import { migrateBackup } from './backup';
 import {
-  Emitter, clone, mergeSettings, nowIso, prepareForSave, sortExercises, sortProgram,
-  uniqueExerciseIds, validateAlternatives, validateExerciseName, validateProgramDay, validateSettingsPatch,
+  Emitter, applyExercisePatch, buildNewExercise, clone, mergeSettings, nowIso, prepareForSave, sortExercises,
+  sortProgram, uniqueExerciseIds, validateProgramDay, validateSettingsPatch,
 } from './repoShared';
 import {
   compareSessionsDesc, historyFrom, isCompletedLive, lastPerformanceFrom, summariesFrom,
 } from './queries';
-import { RepoError, type Repository } from './repository';
-import { SEED_VERSION, seedExercises, seedProgram } from './seed';
+import { RepoError, type ExerciseInput, type ExercisePatch, type Repository } from './repository';
+import { SEED_VERSION, fillSeedVariantFields, seedExercises, seedProgram, upgradeSeedExercises } from './seed';
 import {
   BACKUP_APP_ID, BACKUP_FORMAT_VERSION, DEFAULT_SETTINGS,
   type BackupFile, type DayKey, type Exercise, type ExerciseHistoryPoint, type ExerciseSummary,
-  type ImportResult, type LastPerformance, type MuscleGroup, type ProgramDay, type Settings,
+  type ImportResult, type LastPerformance, type ProgramDay, type Settings,
   type WorkoutSession,
 } from './types';
 import { DB_SCHEMA_VERSION } from './dbVersion';
@@ -27,13 +27,43 @@ export class MemoryRepository implements Repository {
   private emitter = new Emitter();
   private initialized = false;
 
+  /** `initial` (tests/dev only): start from existing stored data, as if reopening a populated database. */
+  constructor(initial?: {
+    exercises?: Exercise[]; programDays?: ProgramDay[]; sessions?: WorkoutSession[]; settings?: Partial<Settings>;
+  }) {
+    if (!initial) return;
+    const d = clone(initial);
+    for (const e of d.exercises ?? []) this.exercises.set(e.id, e);
+    for (const p of d.programDays ?? []) this.programDays.set(p.id, p);
+    for (const x of d.sessions ?? []) this.sessions.set(x.id, x);
+    this.settings = mergeSettings(d.settings ?? {});
+  }
+
   async init(): Promise<void> {
     if (this.initialized) return;
     this.initialized = true;
     if (this.settings.seedVersion === 0 && this.exercises.size === 0) {
       this.seed();
       this.emitter.emit({ table: 'all' });
+      return;
     }
+    try {
+      if (this.upgradeSeed()) this.emitter.emit({ table: 'all' });
+    } catch (err) {
+      // Never block app start; seedVersion is left unchanged so the upgrade is retried on the next open.
+      console.error('[repository] seed upgrade failed', err);
+    }
+  }
+
+  /** Seed upgrade to SEED_VERSION (§12.2, §13.3). All-or-nothing: state is only replaced once everything is computed. */
+  private upgradeSeed(): boolean {
+    const up = upgradeSeedExercises([...this.exercises.values()], this.settings.seedVersion, nowIso());
+    if (!up) return false;
+    const next = new Map(this.exercises);
+    for (const r of up.rows) next.set(r.id, clone(r));
+    this.exercises = next;
+    this.settings = { ...this.settings, seedVersion: up.seedVersion };
+    return true;
   }
 
   private seed(): void {
@@ -61,31 +91,18 @@ export class MemoryRepository implements Repository {
     return e && e.deletedAt === null ? clone(e) : undefined;
   }
 
-  async createExercise(input: { name: string; muscleGroup: MuscleGroup }): Promise<Exercise> {
-    const name = validateExerciseName(input.name, this.liveExercises());
+  async createExercise(input: ExerciseInput): Promise<Exercise> {
     const now = nowIso();
-    const ex: Exercise = {
-      id: newId(), name, muscleGroup: input.muscleGroup, createdAt: now, updatedAt: now, deletedAt: null,
-    };
+    const ex = buildNewExercise(input, this.liveExercises(), newId(), now);
     this.exercises.set(ex.id, ex);
     this.emitter.emit({ table: 'exercises' });
     return clone(ex);
   }
 
-  async updateExercise(
-    id: string,
-    patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>>,
-  ): Promise<Exercise> {
+  async updateExercise(id: string, patch: ExercisePatch): Promise<Exercise> {
     const cur = this.exercises.get(id);
     if (!cur || cur.deletedAt !== null) throw new RepoError('NOT_FOUND', 'EXERCISE_NOT_FOUND');
-    const next: Exercise = { ...cur, updatedAt: nowIso() };
-    if (patch.name !== undefined) {
-      next.name = validateExerciseName(patch.name, this.liveExercises().filter((e) => e.id !== id));
-    }
-    if (patch.muscleGroup !== undefined) next.muscleGroup = patch.muscleGroup;
-    if (patch.alternativeIds !== undefined) {
-      next.alternativeIds = validateAlternatives(id, patch.alternativeIds, this.liveExercises());
-    }
+    const next = applyExercisePatch(cur, patch, this.liveExercises(), nowIso());
     this.exercises.set(id, next);
     this.emitter.emit({ table: 'exercises' });
     return clone(next);
@@ -116,8 +133,14 @@ export class MemoryRepository implements Repository {
     for (const d of seedProgram(now)) this.programDays.set(d.id, d);
     for (const s of seedExercises(now)) {
       const cur = this.exercises.get(s.id);
-      if (!cur) this.exercises.set(s.id, s);
-      else if (cur.deletedAt !== null) this.exercises.set(s.id, { ...cur, deletedAt: null, updatedAt: now });
+      if (!cur) {
+        this.exercises.set(s.id, s);
+        continue;
+      }
+      // Field fill keeps updatedAt (no sync yet); revisit for last-write-wins sync (see seedUpgradeRows).
+      const filled = fillSeedVariantFields(cur) ?? cur;
+      if (cur.deletedAt !== null) this.exercises.set(s.id, { ...filled, deletedAt: null, updatedAt: now });
+      else if (filled !== cur) this.exercises.set(s.id, filled);
     }
     this.emitter.emit({ table: 'all' });
   }
@@ -247,6 +270,7 @@ export class MemoryRepository implements Repository {
       d.sessions.map((s) => [s.id, { ...s, exerciseIds: uniqueExerciseIds(s) }]),
     );
     this.settings = mergeSettings(d.settings);
+    this.upgradeSeed(); // an older backup is brought to the current seed, like on open (§13 review)
     this.emitter.emit({ table: 'all' });
     return {
       exercises: d.exercises.length,

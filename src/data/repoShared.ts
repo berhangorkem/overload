@@ -2,11 +2,13 @@
 import { LOCALES } from '../i18n/locale';
 import { normalizeForSearch } from '../domain/format';
 import { validateProgramItem } from '../domain/programOps';
+import { isEquipment } from '../domain/variants';
 import { compareNames } from './queries';
 import { RepoError } from './repository';
 import {
   DEFAULT_SETTINGS,
   type ChangeEvent,
+  type Equipment,
   type Exercise,
   type ProgramDay,
   type Settings,
@@ -42,15 +44,85 @@ export function sortExercises(list: Exercise[]): Exercise[] {
   return [...list].sort((a, b) => compareNames(a.name, b.name));
 }
 
-/** Trims; throws VALIDATION NAME_BLANK / NAME_DUPLICATE. `others` = other non-deleted exercises. */
-export function validateExerciseName(name: string, others: Exercise[]): string {
-  const trimmed = name.trim();
+/** Trims; throws VALIDATION NAME_BLANK / NAME_DUPLICATE. `others` = other non-deleted exercises.
+ *  Equipment variants share a name (§12): two exercises may have the same name only if both have an
+ *  equipment and the equipments differ. */
+export function validateExerciseName(name: string, others: Exercise[], equipment?: Equipment): string {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
   if (trimmed === '') throw new RepoError('VALIDATION', 'NAME_BLANK');
   const key = normalizeForSearch(trimmed);
-  if (others.some((e) => normalizeForSearch(e.name) === key)) {
+  const clash = (e: Exercise) =>
+    e.equipment === undefined || equipment === undefined || e.equipment === equipment;
+  if (others.some((e) => clash(e) && normalizeForSearch(e.name) === key)) {
     throw new RepoError('VALIDATION', 'NAME_DUPLICATE');
   }
   return trimmed;
+}
+
+export const FAMILY_MAX_LENGTH = 60;
+
+/** Non-empty after trim, ≤ 60 chars. Returns the trimmed value; throws VALIDATION INVALID_FAMILY. */
+export function validateFamily(family: unknown): string {
+  const t = typeof family === 'string' ? family.trim() : '';
+  if (t === '' || t.length > FAMILY_MAX_LENGTH) throw new RepoError('VALIDATION', 'INVALID_FAMILY');
+  return t;
+}
+
+/** One of EQUIPMENT; throws VALIDATION INVALID_EQUIPMENT. */
+export function validateEquipment(equipment: unknown): Equipment {
+  if (!isEquipment(equipment)) throw new RepoError('VALIDATION', 'INVALID_EQUIPMENT');
+  return equipment;
+}
+
+/** Builds a new exercise from createExercise input (validated). `live` = all non-deleted exercises. */
+export function buildNewExercise(
+  input: { name: string; muscleGroup: Exercise['muscleGroup']; family?: string; equipment?: Equipment },
+  live: Exercise[],
+  id: string,
+  now: string,
+): Exercise {
+  const equipment = input.equipment !== undefined ? validateEquipment(input.equipment) : undefined;
+  const family = input.family !== undefined ? validateFamily(input.family) : undefined;
+  const name = validateExerciseName(input.name, live, equipment);
+  const ex: Exercise = { id, name, muscleGroup: input.muscleGroup, createdAt: now, updatedAt: now, deletedAt: null };
+  if (family !== undefined) ex.family = family;
+  if (equipment !== undefined) ex.equipment = equipment;
+  return ex;
+}
+
+/** Applies an updateExercise patch to `cur` (validated). `live` = all non-deleted exercises (may include `cur`). */
+export function applyExercisePatch(
+  cur: Exercise,
+  patch: Partial<Pick<Exercise, 'name' | 'muscleGroup' | 'alternativeIds'>> & {
+    family?: string | null;
+    equipment?: Equipment | null;
+  },
+  live: Exercise[],
+  now: string,
+): Exercise {
+  const next: Exercise = { ...cur, updatedAt: now };
+  if (patch.equipment === null) delete next.equipment;
+  else if (patch.equipment !== undefined) next.equipment = validateEquipment(patch.equipment);
+  if (patch.family === null) delete next.family;
+  else if (patch.family !== undefined) next.family = validateFamily(patch.family);
+  if (patch.name !== undefined || patch.equipment !== undefined) {
+    const name = patch.name ?? cur.name;
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    const unchanged =
+      trimmed !== '' &&
+      next.equipment === cur.equipment &&
+      normalizeForSearch(trimmed) === normalizeForSearch(cur.name);
+    // Unchanged identity (same normalized name + same equipment) skips the duplicate check: seed rows inserted later
+    // may share the name, and that must not make the user's own exercise uneditable.
+    next.name = unchanged
+      ? trimmed
+      : validateExerciseName(name, live.filter((e) => e.id !== cur.id), next.equipment);
+  }
+  if (patch.muscleGroup !== undefined) next.muscleGroup = patch.muscleGroup;
+  if (patch.alternativeIds !== undefined) {
+    next.alternativeIds = validateAlternatives(cur.id, patch.alternativeIds, live);
+  }
+  return next;
 }
 
 /** Alternatives must exist (non-deleted), not include the exercise itself, and be unique. */

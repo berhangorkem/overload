@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { MemoryRepository } from './memoryRepository';
 import { RepoError, type Repository } from './repository';
 import { mkEntry, mkSet } from '../test/factories';
-import { addEntry, updateSet } from '../domain/sessionOps';
+import { addEntry, swapEntryExercise, updateSet } from '../domain/sessionOps';
 import { addProgramItem } from '../domain/programOps';
 import type { ChangeEvent, WorkoutSession } from './types';
+import { seedExercises } from './seed';
+
+export const SEED_COUNT = seedExercises('2026-01-01T00:00:00.000Z').length;
 
 async function expectRepoError(p: Promise<unknown>, code: string, message?: string) {
   try {
@@ -37,15 +40,15 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       return r;
     }
 
-    it('init seeds 21 exercises + 7 days, idempotent', async () => {
+    it('init seeds all seed exercises + 7 days, idempotent', async () => {
       const r = await fresh();
       await r.init();
-      expect(await r.listExercises()).toHaveLength(21);
+      expect(await r.listExercises()).toHaveLength(SEED_COUNT);
       const program = await r.getProgram();
       expect(program.map((d) => d.id)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
       expect(program[0].items).toHaveLength(7);
       expect(program[3]).toMatchObject({ title: '', isRest: true });
-      expect((await r.getSettings()).seedVersion).toBe(1);
+      expect((await r.getSettings()).seedVersion).toBe(3);
       expect((await r.getProgramDay('mon')).title).toBe('Göğüs / Omuz / Triceps');
     });
 
@@ -57,15 +60,15 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
 
     it('createExercise / updateExercise validate names', async () => {
       const r = await fresh();
-      const ex = await r.createExercise({ name: '  Squat ', muscleGroup: 'legs' });
-      expect(ex).toMatchObject({ name: 'Squat', muscleGroup: 'legs', deletedAt: null });
+      const ex = await r.createExercise({ name: '  Zercher ', muscleGroup: 'legs' });
+      expect(ex).toMatchObject({ name: 'Zercher', muscleGroup: 'legs', deletedAt: null });
       expect(await r.getExercise(ex.id)).toEqual(ex);
       await expectRepoError(r.createExercise({ name: '   ', muscleGroup: 'legs' }), 'VALIDATION', 'NAME_BLANK');
-      await expectRepoError(r.createExercise({ name: 'squat', muscleGroup: 'legs' }), 'VALIDATION', 'NAME_DUPLICATE');
+      await expectRepoError(r.createExercise({ name: 'zercher', muscleGroup: 'legs' }), 'VALIDATION', 'NAME_DUPLICATE');
       await expectRepoError(r.createExercise({ name: 'LATERAL RAİSE', muscleGroup: 'legs' }), 'VALIDATION', 'NAME_DUPLICATE');
-      const up = await r.updateExercise(ex.id, { name: 'Back Squat', muscleGroup: 'other' });
-      expect(up).toMatchObject({ name: 'Back Squat', muscleGroup: 'other' });
-      expect((await r.updateExercise(ex.id, { name: 'back squat' })).name).toBe('back squat'); // self is not a duplicate
+      const up = await r.updateExercise(ex.id, { name: 'Back Zercher', muscleGroup: 'other' });
+      expect(up).toMatchObject({ name: 'Back Zercher', muscleGroup: 'other' });
+      expect((await r.updateExercise(ex.id, { name: 'back zercher' })).name).toBe('back zercher'); // self is not a duplicate
       await expectRepoError(r.updateExercise(ex.id, { name: 'Lateral Raise' }), 'VALIDATION', 'NAME_DUPLICATE');
       await expectRepoError(r.updateExercise('nope', { name: 'x' }), 'NOT_FOUND');
       expect(await r.getExercise('nope')).toBeUndefined();
@@ -180,7 +183,7 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       await r.saveSession(logSet(s, 'lateral-raise', 10, 10));
       await r.finishSession(s.id);
       const sums = await r.getExerciseSummaries();
-      expect(sums).toHaveLength(21);
+      expect(sums).toHaveLength(SEED_COUNT);
       expect(sums[0]).toMatchObject({ lastDate: '2026-12-07', sessionCount: 1 });
       expect(sums[0].exercise.id).toBe('lateral-raise');
       expect(sums[0].records.maxWeight?.value).toBe(10);
@@ -220,7 +223,7 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       expect(s).toMatchObject({ language: 'tr', weightIncrementKg: 2.5, lastExportAt: null, installHintDismissedAt: null });
       const events: ChangeEvent[] = [];
       r.subscribe((e) => events.push(e));
-      expect((await r.updateSettings({ language: 'en', weightIncrementKg: 5 }))).toMatchObject({ language: 'en', weightIncrementKg: 5, seedVersion: 1 });
+      expect((await r.updateSettings({ language: 'en', weightIncrementKg: 5 }))).toMatchObject({ language: 'en', weightIncrementKg: 5, seedVersion: 3 });
       expect((await r.getSettings()).language).toBe('en');
       await expectRepoError(r.updateSettings({ language: 'de' as never }), 'VALIDATION');
       expect((await r.getSettings()).language).toBe('en');
@@ -230,7 +233,7 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
     it('exportAll → wipeAll → importAll round-trips; wipe keeps language only', async () => {
       const r = await fresh();
       await r.updateSettings({ language: 'en', weightIncrementKg: 5, lastExportAt: '2026-12-01T00:00:00.000Z' });
-      const ex = await r.createExercise({ name: 'Squat', muscleGroup: 'legs' });
+      const ex = await r.createExercise({ name: 'Zercher', muscleGroup: 'legs' });
       const s = await r.startSession('mon', '2026-12-07');
       await r.saveSession(logSet(logSet(s, ex.id, 100, 5), 'lateral-raise', 10, 10));
       await r.finishSession(s.id);
@@ -247,12 +250,12 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       r.subscribe((e) => events.push(e));
       await r.wipeAll();
       expect(await r.listSessions()).toHaveLength(0);
-      expect(await r.listExercises()).toHaveLength(21);
-      expect(await r.getSettings()).toMatchObject({ language: 'en', weightIncrementKg: 2.5, lastExportAt: null, seedVersion: 1 });
+      expect(await r.listExercises()).toHaveLength(SEED_COUNT);
+      expect(await r.getSettings()).toMatchObject({ language: 'en', weightIncrementKg: 2.5, lastExportAt: null, seedVersion: 3 });
       expect((await r.getProgramDay('wed')).items).toHaveLength(6);
 
       const res = await r.importAll(json);
-      expect(res).toEqual({ exercises: 22, programDays: 7, sessions: 2 });
+      expect(res).toEqual({ exercises: SEED_COUNT + 1, programDays: 7, sessions: 2 });
       const after = await r.exportAll();
       expect(after.data).toEqual(before.data);
       expect(events.map((e) => e.table)).toEqual(['all', 'all']);
@@ -342,6 +345,83 @@ export function runRepositoryContract(name: string, makeRepo: () => Promise<Repo
       expect((await r.listExercises()).some((e) => e.id === 'hip-adduction')).toBe(false);
       await r.resetProgramToSeed();
       expect((await r.getExercise('hip-adduction'))?.name).toBe('Hip Adduction');
+    });
+
+    it('v1.3b: create/update validate family + equipment', async () => {
+      const r = await fresh();
+      const a = await r.createExercise({ name: 'Zercher', muscleGroup: 'legs', family: ' zercher ', equipment: 'barbell' });
+      expect(a).toMatchObject({ family: 'zercher', equipment: 'barbell' });
+      expect(await r.getExercise(a.id)).toEqual(a);
+      const plain = await r.createExercise({ name: 'Dip', muscleGroup: 'triceps' });
+      expect('family' in plain || 'equipment' in plain).toBe(false);
+      await expectRepoError(r.createExercise({ name: 'X1', muscleGroup: 'legs', equipment: 'kettlebell' as never }), 'VALIDATION', 'INVALID_EQUIPMENT');
+      await expectRepoError(r.createExercise({ name: 'X2', muscleGroup: 'legs', family: '  ' }), 'VALIDATION', 'INVALID_FAMILY');
+      await expectRepoError(r.createExercise({ name: 'X3', muscleGroup: 'legs', family: 'f'.repeat(61) }), 'VALIDATION', 'INVALID_FAMILY');
+      await expectRepoError(r.createExercise({ name: 'X4', muscleGroup: 'legs', family: 5 as never }), 'VALIDATION', 'INVALID_FAMILY');
+      expect((await r.createExercise({ name: 'X5', muscleGroup: 'legs', family: 'f'.repeat(60) })).family).toHaveLength(60);
+      // same name allowed only when both have different equipment
+      const sq = await r.createExercise({ name: 'zercher', muscleGroup: 'legs', equipment: 'smith' });
+      expect(sq.equipment).toBe('smith');
+      await expectRepoError(r.createExercise({ name: 'Zercher', muscleGroup: 'legs', equipment: 'barbell' }), 'VALIDATION', 'NAME_DUPLICATE');
+      await expectRepoError(r.createExercise({ name: 'Zercher', muscleGroup: 'legs' }), 'VALIDATION', 'NAME_DUPLICATE');
+      await expectRepoError(r.createExercise({ name: 'Chest Press', muscleGroup: 'chest' }), 'VALIDATION', 'NAME_DUPLICATE');
+      await expectRepoError(r.createExercise({ name: 'Chest Press', muscleGroup: 'chest', equipment: 'machine' }), 'VALIDATION', 'NAME_DUPLICATE');
+      expect((await r.createExercise({ name: 'Chest Press', muscleGroup: 'chest', equipment: 'cable' })).equipment).toBe('cable');
+      // update
+      const up = await r.updateExercise(a.id, { equipment: 'dumbbell', family: 'legs-zercher' });
+      expect(up).toMatchObject({ equipment: 'dumbbell', family: 'legs-zercher', name: 'Zercher' });
+      await expectRepoError(r.updateExercise(a.id, { equipment: 'smith' }), 'VALIDATION', 'NAME_DUPLICATE');
+      await expectRepoError(r.updateExercise(a.id, { equipment: 'x' as never }), 'VALIDATION', 'INVALID_EQUIPMENT');
+      await expectRepoError(r.updateExercise(a.id, { family: '' }), 'VALIDATION', 'INVALID_FAMILY');
+      expect(await r.getExercise(a.id)).toMatchObject({ equipment: 'dumbbell', family: 'legs-zercher' });
+      await expectRepoError(r.updateExercise(a.id, { equipment: null }), 'VALIDATION', 'NAME_DUPLICATE');
+      const cleared = await r.updateExercise(plain.id, { family: 'dip', equipment: 'machine' });
+      expect(cleared).toMatchObject({ family: 'dip', equipment: 'machine' });
+      const none = await r.updateExercise(plain.id, { family: null, equipment: null });
+      expect('family' in none || 'equipment' in none).toBe(false);
+      expect(await r.getExercise(plain.id)).toEqual(none);
+    });
+
+    it('v1.3b: saving a variant with its unchanged shared name works (rename dialog)', async () => {
+      const r = await fresh();
+      const e = await r.updateExercise('plate-loaded-chest-press', { name: 'Chest Press', muscleGroup: 'chest' });
+      expect(e).toMatchObject({ name: 'Chest Press', family: 'chest-press', equipment: 'machine' });
+      expect((await r.updateExercise('chest-press-barbell', { name: 'chest press ' })).name).toBe('chest press');
+      expect((await r.updateExercise('lateral-raise', { alternativeIds: ['lateral-raise-cable'] })).alternativeIds).toEqual(['lateral-raise-cable']);
+    });
+
+    it('v1.3b: variants keep separate history; swap to a variant; backup round-trip keeps fields', async () => {
+      const r = await fresh();
+      const s = await r.startSession('mon', '2026-12-07');
+      expect(s.entries[1].exerciseId).toBe('smith-low-incline-press');
+      const swapped = swapEntryExercise(s, s.entries[1].id, 'incline-press-dumbbell');
+      await r.saveSession(logSet(swapped, 'incline-press-dumbbell', 30, 8));
+      await r.finishSession(s.id);
+      expect(await r.getExerciseHistory('incline-press-dumbbell')).toHaveLength(1);
+      expect(await r.getExerciseHistory('smith-low-incline-press')).toHaveLength(0);
+      const custom = await r.createExercise({ name: 'Pullover', muscleGroup: 'back', equipment: 'cable' });
+      const file = JSON.parse(JSON.stringify(await r.exportAll()));
+      expect(file.data.exercises.find((e: { id: string }) => e.id === 'incline-press-dumbbell')).toMatchObject({ family: 'incline-press', equipment: 'dumbbell' });
+      await r.wipeAll();
+      await r.importAll(file);
+      expect(await r.getExercise(custom.id)).toEqual(custom);
+      expect(await r.getExercise('smith-low-incline-press')).toMatchObject({ family: 'incline-press', equipment: 'smith' });
+      expect((await r.exportAll()).data.exercises).toEqual(file.data.exercises);
+      const bad = structuredClone(file);
+      bad.data.exercises[0].equipment = 'rope';
+      await expectRepoError(r.importAll(bad), 'INVALID_BACKUP', 'BAD_EQUIPMENT');
+    });
+
+    it('v1.3b: resetProgramToSeed fills absent family/equipment without renaming', async () => {
+      const r = await fresh();
+      const file = JSON.parse(JSON.stringify(await r.exportAll()));
+      const lr = file.data.exercises.find((e: { id: string }) => e.id === 'lateral-raise');
+      delete lr.family;
+      delete lr.equipment;
+      lr.name = 'My Raise';
+      await r.importAll(file);
+      await r.resetProgramToSeed();
+      expect(await r.getExercise('lateral-raise')).toMatchObject({ name: 'My Raise', family: 'lateral-raise', equipment: 'dumbbell' });
     });
 
     it('entries helper sanity: mkEntry/mkSet usable', () => {

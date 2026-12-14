@@ -11,6 +11,10 @@ export type LocalDate = string;
 export type MuscleGroup =
   | 'chest' | 'shoulders' | 'back' | 'biceps' | 'triceps' | 'legs' | 'abs' | 'other';
 
+/** Equipment of an exercise variant (§12). Order here is the canonical display order. */
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'smith' | 'cable' | 'bodyweight';
+export const EQUIPMENT: readonly Equipment[] = ['barbell', 'dumbbell', 'machine', 'smith', 'cable', 'bodyweight'];
+
 /** Present on every synced record; enables future sync (last-write-wins + tombstones). */
 export interface SyncMeta {
   updatedAt: ISODateTime;
@@ -25,6 +29,10 @@ export interface Exercise extends SyncMeta {
   createdAt: ISODateTime;
   /** Ids of alternative exercises (missing = []). */
   alternativeIds?: string[];
+  /** Movement key shared by equipment variants (e.g. 'incline-press'). Absent = no family. */
+  family?: string;
+  /** Equipment of this variant. Absent = unspecified. For 'bodyweight', weightKg means added weight (0 allowed). */
+  equipment?: Equipment;
 }
 
 export interface ProgramItem {
