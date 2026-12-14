@@ -5,16 +5,16 @@ Telefona kurulabilen, kişisel antrenman takip uygulaması. Haftalık programın
 ## Özellikler
 
 - **Bugün ekranı:** Sadece bugünün planını gösterir. İstersen başka bir günün planını seçebilir ya da sıfırdan boş bir antrenman başlatabilirsin.
-- **Antrenman akışı:** Hareketler tek tek, sırayla gelir. Sıra ekranından istediğin harekete atlayabilir, sırayı değiştirebilirsin. Her hareket için alternatif hareketler tanımlanabilir ve antrenman sırasında değiştirilebilir.
-- **Set girişi:** Kilo ve tekrarı artı/eksi düğmeleriyle ya da doğrudan yazarak girersin. Son seferki değerler hazır gelir.
+- **Antrenman akışı:** Hareketler tek tek, sırayla gelir. Sıra ekranından istediğin harekete atlayabilir, sırayı değiştirebilirsin.
+- **Set girişi:** Kilo ve tekrarı artı/eksi düğmeleriyle ya da doğrudan yazarak girersin. Son seferki değerler hazır gelir. İstediğin hareketin başına ısınma setleri ekleyebilirsin; ısınma setleri hiçbir hesaba katılmaz.
 - **Ağırlık artırma önerisi:** Hedef tekrarı tamamladığın hareketlerde bir sonraki seferde denemen gereken kilo önerilir.
-- **Dinlenme kronometresi:** Bir seti tamamlayınca set arası süre saymaya başlar; ekran kilitlense bile doğru kalır.
-- **İlerleme:** Hareketler günlere ya da kas bölgelerine göre listelenir; her satırda son performans ve önceki antrenmana göre trend oku vardır. Hareket detayında grafikler (en ağır set, tahmini 1TM, hacim) ve kişisel rekorlar bulunur.
-- **Geçmiş:** Antrenmanlar hafta hafta gruplanır; her hafta için programı ne kadar takip ettiğini (ör. 4/5 antrenman) görürsün. Bir antrenmana dokunup ayrıntılarını açabilirsin.
+- **Dinlenme kronometresi:** Bir seti tamamlayınca set arası süre saymaya başlar; ekran kilitlense bile doğru kalır. 3 dakika dolunca sayaç kırmızıya döner ve uygulama açıksa kısa bir bip çalar (Android'de titreşim de).
+- **Ekipman çeşitleri ve alternatifler:** Aynı hareketin barbell, dumbbell, makine, smith, kablo ve vücut ağırlığı çeşitleri vardır. Antrenman sırasında tek dokunuşla çeşit değiştirebilir veya başka bir alternatif seçebilirsin. Geniş bir hareket kütüphanesi hazır gelir, kendi hareketlerini de ekleyebilirsin.
+- **İlerleme:** Hareketler günlere ya da kas bölgelerine göre listelenir; bölgeler açılır liste halindedir ve aynı hareketin çeşitleri tek başlık altında toplanır. Her satırda son performans ve trend oku vardır. Hareket detayında grafikler (en ağır set, hacim) ve kişisel rekorlar bulunur.
+- **Geçmiş:** Antrenmanlar hafta hafta gruplanır; her hafta için programı ne kadar takip ettiğini (ör. 4/5 antrenman) görürsün.
 - **Düzenlenebilir program:** Günleri, hareketleri, set ve tekrar hedeflerini istediğin gibi değiştirebilirsin. Değişiklikler geçmiş antrenmanları etkilemez.
 - **Yedekleme:** Ayarlar'dan tüm verini JSON dosyası olarak dışa aktarır, tekrar içe aktarabilirsin.
-- **Türkçe ve English** arayüz.
-- **Çevrimdışı çalışır;** internet bağlantısı gerekmez.
+- **Türkçe ve English** arayüz; **çevrimdışı çalışır.**
 
 ## Telefona kurulum
 
@@ -45,10 +45,12 @@ Teknik ayrıntılar için [SPEC.md](SPEC.md) dosyasına bak. `main` dalına yap�
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/today.png" width="220" alt="Bugün"><br>Bugünün planı</td>
-    <td align="center"><img src="docs/screenshots/workout.png" width="220" alt="Antrenman"><br>Antrenman ve dinlenme kronometresi</td>
-    <td align="center"><img src="docs/screenshots/progress.png" width="220" alt="İlerleme"><br>İlerleme ve trend okları</td>
+    <td align="center"><img src="docs/screenshots/workout.png" width="220" alt="Antrenman"><br>Isınma ve çalışma setleri, dinlenme kronometresi</td>
+    <td align="center"><img src="docs/screenshots/rest-alert.png" width="220" alt="Dinlenme uyarısı"><br>3 dakika dolunca uyarı</td>
+    <td align="center"><img src="docs/screenshots/alternatives.png" width="220" alt="Alternatifler"><br>Ekipman çeşitleri ve alternatifler</td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/progress.png" width="220" alt="İlerleme"><br>Bölgelere göre ilerleme, çeşitler tek başlıkta</td>
     <td align="center"><img src="docs/screenshots/progress-chart.png" width="220" alt="Grafik"><br>Hareket grafiği ve rekorlar</td>
     <td align="center"><img src="docs/screenshots/history.png" width="220" alt="Geçmiş"><br>Haftalık geçmiş ve program takibi</td>
     <td align="center"><img src="docs/screenshots/program.png" width="220" alt="Program"><br>Program düzenleme</td>
